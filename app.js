@@ -32,6 +32,8 @@ import {
     BREW_TIME_PRESETS,
     DEFAULT_POUR_TIMES,
     RATING_KEYS,
+    generateUniqueId,
+    normalizeMasterData,
     escapeHtml,
     debounce,
     formatBrewTime,
@@ -65,18 +67,9 @@ const provider = new GoogleAuthProvider();
 const state = {
     currentUser: null,
     cloudLogs: [],
+    selectedGrinderId: DEFAULT_GRINDER.id,
     selectedGrinderName: 'C3',
-    masterData: {
-        roasters: [],
-        beans: [],
-        grinders: [DEFAULT_GRINDER],
-        brewers: [],
-        templates: [],
-        settings: {
-            restoreLastInput: false,
-            defaultGrinder: 'C3'
-        }
-    }
+    masterData: normalizeMasterData({})
 };
 
 let unsubscribeLogs = null;
@@ -155,6 +148,7 @@ const DOM = {
     roastersList: document.getElementById('roasters-list'),
     logBeansName: document.getElementById('log-beans-name'),
     beansList: document.getElementById('beans-list'),
+    beanAutofillHint: document.getElementById('bean-autofill-hint'),
     logBrewerName: document.getElementById('log-brewer-name'),
     brewersList: document.getElementById('brewers-list'),
     btnFormBeans: document.getElementById('btn-form-beans'),
@@ -224,19 +218,210 @@ function getMastersDocRef(uid) {
     return doc(db, 'users', uid, 'settings', 'masters');
 }
 
-function getGrinderConfig(name) {
-    return state.masterData.grinders.find(g => g.name === name) || state.masterData.grinders[0] || DEFAULT_GRINDER;
+function getGrinderConfigByIdOrName(idOrName) {
+    return state.masterData.grinders.find(g => g.id === idOrName || g.name === idOrName)
+        || state.masterData.grinders[0]
+        || DEFAULT_GRINDER;
 }
 
 async function persistMasterData() {
     if (!state.currentUser) return;
     try {
-        await setDoc(getMastersDocRef(state.currentUser.uid), state.masterData, { merge: true });
+        await setDoc(getMastersDocRef(state.currentUser.uid), state.masterData);
     } catch (err) {
         console.error('Failed to save master data:', err);
         showToast('マスタ・設定の保存に失敗しました', true);
     }
 }
+
+// --- 豆選択時の自動反映（販売店・焙煎度合い） ---
+function handleBeanNameAutofill(rawName) {
+    const trimmed = (rawName || '').trim();
+    if (!trimmed) {
+        DOM.beanAutofillHint.classList.add('hidden');
+        return;
+    }
+    const currentRoaster = DOM.logRoasterName.value.trim();
+    const candidates = state.masterData.beans.filter(b => b.name === trimmed);
+    if (candidates.length === 0) {
+        DOM.beanAutofillHint.classList.add('hidden');
+        return;
+    }
+
+    const matched = (currentRoaster && candidates.find(b => b.roasterName === currentRoaster)) || candidates[0];
+    const appliedParts = [];
+
+    if (matched.roasterName) {
+        DOM.logRoasterName.value = matched.roasterName;
+        appliedParts.push(`販売店: ${matched.roasterName}`);
+    }
+    if (matched.roastLevel) {
+        DOM.logRoast.value = matched.roastLevel;
+        appliedParts.push(`焙煎度: ${matched.roastLevel}`);
+    }
+
+    if (appliedParts.length > 0) {
+        DOM.beanAutofillHint.textContent = `豆マスタから自動反映 (${appliedParts.join(' / ')})`;
+        DOM.beanAutofillHint.classList.remove('hidden');
+    } else {
+        DOM.beanAutofillHint.classList.add('hidden');
+    }
+}
+
+DOM.logBeansName.addEventListener('change', (e) => handleBeanNameAutofill(e.target.value));
+DOM.logBeansName.addEventListener('input', (e) => {
+    // datalist選択時にも即反応するよう完全一致でチェック
+    const val = e.target.value.trim();
+    if (state.masterData.beans.some(b => b.name === val)) {
+        handleBeanNameAutofill(val);
+    } else {
+        DOM.beanAutofillHint.classList.add('hidden');
+    }
+});
+
+// --- リストボックス候補の整理モーダル（ここから直接削除・非表示） ---
+let currentSuggestionCategory = 'roasters';
+
+function getSuggestionItemsForCategory(category) {
+    const hiddenSet = new Set(state.masterData.hiddenSuggestions?.[category] || []);
+    const masterNames = state.masterData[category].map(item => item.name);
+    const masterSet = new Set(masterNames);
+
+    let logNames = [];
+    if (category === 'roasters') {
+        logNames = state.cloudLogs.map(l => (l.roasterName || '').trim()).filter(Boolean);
+    } else if (category === 'beans') {
+        logNames = state.cloudLogs.map(l => (l.beansName || '').trim()).filter(Boolean);
+    } else if (category === 'brewers') {
+        logNames = state.cloudLogs.map(l => (l.brewerName || '').trim()).filter(Boolean);
+    }
+
+    const allUnique = [...new Set([...masterNames, ...logNames])];
+    const visible = allUnique
+        .filter(name => !hiddenSet.has(name))
+        .map(name => ({
+            name,
+            inMaster: masterSet.has(name)
+        }));
+
+    const hidden = [...hiddenSet];
+    return { visible, hidden };
+}
+
+window.openSuggestionManager = function(category = 'roasters') {
+    currentSuggestionCategory = category;
+    const modal = document.getElementById('modal-suggestion-manager');
+    const titleEl = document.getElementById('modal-suggestion-title');
+    const bodyEl = document.getElementById('modal-suggestion-body');
+
+    const labels = { roasters: '販売店', beans: '豆の名前', brewers: '抽出者' };
+    titleEl.textContent = `入力候補の整理（${labels[category]}）`;
+
+    ['roasters', 'beans', 'brewers'].forEach(cat => {
+        const tabBtn = document.getElementById(`sug-tab-${cat}`);
+        if (!tabBtn) return;
+        tabBtn.className = cat === category
+            ? 'px-3 py-1 text-xs rounded-lg font-semibold bg-slate-800 text-white'
+            : 'px-3 py-1 text-xs rounded-lg font-semibold bg-white border border-gray-200 text-gray-600 hover:bg-gray-100';
+    });
+
+    const { visible, hidden } = getSuggestionItemsForCategory(category);
+
+    let html = '';
+    if (visible.length === 0) {
+        html += `<p class="text-xs text-gray-400 py-6 text-center">現在リストボックスに表示される候補はありません。</p>`;
+    } else {
+        html += `<div class="space-y-1.5">` + visible.map(item => `
+            <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-lg border border-gray-200/80 text-xs gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="font-semibold text-gray-800 truncate">${escapeHtml(item.name)}</span>
+                    ${item.inMaster
+                        ? '<span class="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-semibold shrink-0">マスタ</span>'
+                        : '<span class="text-[10px] bg-gray-200 text-gray-600 px-1.5 py-0.5 rounded shrink-0">過去履歴のみ</span>'}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    ${!item.inMaster ? `<button type="button" onclick="window.promoteSuggestionToMaster('${category}', '${escapeHtml(item.name)}')" class="px-2 py-1 text-[11px] bg-white border border-blue-200 text-blue-700 rounded hover:bg-blue-50">マスタ登録</button>` : ''}
+                    <button type="button" onclick="window.removeSuggestionItem('${category}', '${escapeHtml(item.name)}')" class="px-2.5 py-1 text-[11px] bg-red-50 border border-red-200 text-red-600 font-semibold rounded hover:bg-red-100">削除</button>
+                </div>
+            </div>
+        `).join('') + `</div>`;
+    }
+
+    if (hidden.length > 0) {
+        html += `
+            <div class="mt-4 pt-3 border-t border-gray-200">
+                <p class="text-[11px] font-semibold text-gray-500 mb-2">リストから削除（非表示）済みの候補 (${hidden.length}件)</p>
+                <div class="flex flex-wrap gap-1.5">
+                    ${hidden.map(name => `
+                        <button type="button" onclick="window.restoreSuggestionItem('${category}', '${escapeHtml(name)}')" class="inline-flex items-center gap-1 text-[11px] bg-gray-100 hover:bg-gray-200 text-gray-700 px-2.5 py-1 rounded-full transition-colors" title="クリックで候補に戻す">
+                            <span>${escapeHtml(name)}</span>
+                            <span class="text-blue-600 font-bold">+ 復元</span>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    bodyEl.innerHTML = html;
+    modal.classList.remove('hidden');
+};
+
+window.removeSuggestionItem = async function(category, name) {
+    // 1. マスタに存在すれば削除
+    state.masterData[category] = state.masterData[category].filter(item => item.name !== name);
+
+    // 2. 過去履歴由来で再出現しないよう非表示リストにも追加
+    if (!state.masterData.hiddenSuggestions[category].includes(name)) {
+        state.masterData.hiddenSuggestions[category].push(name);
+    }
+
+    // 3. デフォルト抽出者だった場合は解除
+    if (category === 'brewers' && state.masterData.settings.defaultBrewer === name) {
+        state.masterData.settings.defaultBrewerId = '';
+        state.masterData.settings.defaultBrewer = '';
+    }
+
+    // 4. 記録画面の入力欄にその値が入っていたらクリア
+    if (category === 'roasters' && DOM.logRoasterName.value.trim() === name) DOM.logRoasterName.value = '';
+    if (category === 'beans' && DOM.logBeansName.value.trim() === name) {
+        DOM.logBeansName.value = '';
+        DOM.beanAutofillHint.classList.add('hidden');
+    }
+    if (category === 'brewers' && DOM.logBrewerName.value.trim() === name) DOM.logBrewerName.value = '';
+
+    updateDatalistsAndFilters();
+    renderMasterListsUI(state);
+    window.openSuggestionManager(category);
+    await persistMasterData();
+    showToast(`「${name}」をリストから削除しました`);
+};
+
+window.promoteSuggestionToMaster = async function(category, name) {
+    if (!state.masterData[category].some(item => item.name === name)) {
+        if (category === 'beans') {
+            state.masterData.beans.push({ id: generateUniqueId('bean'), name, roasterName: '', roastLevel: '' });
+        } else if (category === 'roasters') {
+            state.masterData.roasters.push({ id: generateUniqueId('roaster'), name });
+        } else if (category === 'brewers') {
+            state.masterData.brewers.push({ id: generateUniqueId('brewer'), name });
+        }
+    }
+    state.masterData.hiddenSuggestions[category] = state.masterData.hiddenSuggestions[category].filter(x => x !== name);
+    updateDatalistsAndFilters();
+    renderMasterListsUI(state);
+    window.openSuggestionManager(category);
+    await persistMasterData();
+    showToast(`「${name}」をマスタに登録しました`);
+};
+
+window.restoreSuggestionItem = async function(category, name) {
+    state.masterData.hiddenSuggestions[category] = state.masterData.hiddenSuggestions[category].filter(x => x !== name);
+    updateDatalistsAndFilters();
+    window.openSuggestionManager(category);
+    await persistMasterData();
+    showToast(`「${name}」を候補に復元しました`);
+};
 
 // --- 前回入力内容のスナップショット保存・復元 ---
 function getLastInputStorageKey() {
@@ -261,6 +446,7 @@ function captureCurrentFormSnapshot() {
         beanFormMode,
         roastLevel: DOM.logRoast.value,
         brewerName: DOM.logBrewerName.value.trim(),
+        grinderId: state.selectedGrinderId,
         grinderName: state.selectedGrinderName,
         grind: DOM.logGrind.value.trim(),
         temp: DOM.logTemp.value.trim(),
@@ -307,8 +493,8 @@ function applyFormSnapshot(snap) {
     DOM.baseAmount.value = snap.baseAmount ?? (inputMode === 'beans' ? 15 : 225);
     DOM.isIceToggle.checked = !!snap.isIce;
 
-    const activeFlav = "flex-1 px-4 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
-    const inactiveFlav = "flex-1 px-4 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
+    const activeFlav = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
+    const inactiveFlav = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
     DOM.btnFlavorSweet.className = (flavorMode === 'sweet' ? activeFlav : inactiveFlav) + " rounded-l-lg";
     DOM.btnFlavorNormal.className = (flavorMode === 'normal' ? activeFlav : inactiveFlav);
     DOM.btnFlavorAcidic.className = (flavorMode === 'acidic' ? activeFlav : inactiveFlav) + " rounded-r-lg";
@@ -316,11 +502,14 @@ function applyFormSnapshot(snap) {
     DOM.logRoasterName.value = snap.roasterName || '';
     DOM.logBeansName.value = snap.beansName || '';
     DOM.logRoast.value = snap.roastLevel || '';
-    DOM.logBrewerName.value = snap.brewerName || '';
+    DOM.logBrewerName.value = snap.brewerName || state.masterData.settings.defaultBrewer || '';
     DOM.logDatetime.value = '';
+    DOM.beanAutofillHint.classList.add('hidden');
 
-    if (snap.grinderName) {
-        state.selectedGrinderName = snap.grinderName;
+    if (snap.grinderId || snap.grinderName) {
+        const gObj = getGrinderConfigByIdOrName(snap.grinderId || snap.grinderName);
+        state.selectedGrinderId = gObj.id;
+        state.selectedGrinderName = gObj.name;
     }
     updateBeanFormUI(snap.beanFormMode || 'beans');
     if (snap.grind !== undefined && snap.grind !== '') {
@@ -348,10 +537,16 @@ function resetFormToDefaults() {
     DOM.logForm.reset();
     DOM.logRoasterName.value = '';
     DOM.logBeansName.value = '';
-    DOM.logBrewerName.value = '';
+    DOM.beanAutofillHint.classList.add('hidden');
+    // 標準抽出者（初期値）を反映
+    DOM.logBrewerName.value = state.masterData.settings.defaultBrewer || '';
     DOM.logRoast.value = '';
     DOM.logDatetime.value = '';
-    state.selectedGrinderName = state.masterData.settings.defaultGrinder || (state.masterData.grinders[0]?.name || 'C3');
+
+    const defG = getGrinderConfigByIdOrName(state.masterData.settings.defaultGrinderId);
+    state.selectedGrinderId = defG.id;
+    state.selectedGrinderName = defG.name;
+
     updateBeanFormUI('beans');
     DOM.logGrind.value = String(DEFAULT_GRIND);
     DOM.logTemp.value = String(DEFAULT_TEMP);
@@ -412,22 +607,24 @@ DOM.btnGrinderSelector.addEventListener('click', (e) => {
     closeAllDropdowns();
     if (isHidden) {
         DOM.grinderSelectDropdown.innerHTML = state.masterData.grinders.map(g => {
-            const isSelected = g.name === state.selectedGrinderName;
+            const isSelected = g.id === state.selectedGrinderId;
             return `
-                <button type="button" data-grinder="${escapeHtml(g.name)}" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-700 font-bold' : 'text-gray-700'}">
+                <button type="button" data-grinder-id="${escapeHtml(g.id)}" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-700 font-bold' : 'text-gray-700'}">
                     <span>${escapeHtml(g.name)}</span>
                     <span class="text-[10px] text-gray-400">${g.minClick}〜${g.maxClick}</span>
                 </button>
             `;
         }).join('');
 
-        DOM.grinderSelectDropdown.querySelectorAll('button[data-grinder]').forEach(btn => {
+        DOM.grinderSelectDropdown.querySelectorAll('button[data-grinder-id]').forEach(btn => {
             btn.addEventListener('click', (ev) => {
                 ev.stopPropagation();
-                state.selectedGrinderName = btn.getAttribute('data-grinder');
+                const gObj = getGrinderConfigByIdOrName(btn.getAttribute('data-grinder-id'));
+                state.selectedGrinderId = gObj.id;
+                state.selectedGrinderName = gObj.name;
                 updateGrinderLabelUI();
                 DOM.grinderSelectDropdown.classList.add('hidden');
-                showToast(`グラインダを「${state.selectedGrinderName}」に切り替えました`);
+                showToast(`グラインダを「${gObj.name}」に切り替えました`);
             });
         });
         DOM.grinderSelectDropdown.classList.remove('hidden');
@@ -435,8 +632,12 @@ DOM.btnGrinderSelector.addEventListener('click', (e) => {
 });
 
 function updateGrinderLabelUI() {
+    const gObj = getGrinderConfigByIdOrName(state.selectedGrinderId);
+    state.selectedGrinderId = gObj.id;
+    state.selectedGrinderName = gObj.name;
+
     if (beanFormMode === 'beans') {
-        DOM.logGrindLabel.textContent = `挽目 (${state.selectedGrinderName})`;
+        DOM.logGrindLabel.textContent = `挽目 (${gObj.name})`;
         DOM.grinderLabelChevron.classList.remove('hidden');
         DOM.btnGrinderSelector.classList.add('cursor-pointer', 'hover:text-blue-600');
     } else {
@@ -472,7 +673,7 @@ setupSingleBoxCombo(DOM.logGrind, DOM.grindDropdown, () => {
     if (beanFormMode === 'powder') {
         return POWDER_GRIND_OPTIONS.map(opt => ({ value: opt, label: opt }));
     }
-    const cfg = getGrinderConfig(state.selectedGrinderName);
+    const cfg = getGrinderConfigByIdOrName(state.selectedGrinderId);
     const min = Number(cfg.minClick) || 1;
     const max = Number(cfg.maxClick) || 40;
     const step = Number(cfg.step) || 1;
@@ -562,7 +763,7 @@ DOM.btnSaveTemplate.addEventListener('click', async () => {
     if (!tplName || !tplName.trim()) return;
 
     const snap = captureCurrentFormSnapshot();
-    const newTpl = { id: 'tpl_' + Date.now(), name: tplName.trim(), data: snap };
+    const newTpl = { id: generateUniqueId('tpl'), name: tplName.trim(), data: snap };
     state.masterData.templates = [...state.masterData.templates, newTpl];
     renderMasterListsUI(state);
     await persistMasterData();
@@ -582,29 +783,36 @@ DOM.btnApplyTemplate.addEventListener('click', () => {
     showToast(`テンプレート「${tpl.name}」を読み込みました`);
 });
 
-// --- Datalist & フィルタ候補の統合更新 ---
+// --- Datalist & フィルタ候補の統合更新（非表示リストを除外） ---
 function updateDatalistsAndFilters() {
-    const mergedRoasters = [...new Set([
-        ...state.masterData.roasters,
+    const hs = state.masterData.hiddenSuggestions || { roasters: [], beans: [], brewers: [] };
+
+    const roasterOptions = getSuggestionItemsForCategory('roasters').visible.map(x => x.name);
+    const roastersHtml = roasterOptions.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+    DOM.roastersList.innerHTML = roastersHtml;
+    const modalRoastersDatalist = document.getElementById('modal-roasters-datalist');
+    if (modalRoastersDatalist) modalRoastersDatalist.innerHTML = roastersHtml;
+
+    // 履歴フィルタの販売店は過去の全履歴＋マスタを表示
+    const allHistoryRoasters = [...new Set([
+        ...state.masterData.roasters.map(r => r.name),
         ...state.cloudLogs.map(l => l.roasterName).filter(Boolean)
     ])];
-    DOM.roastersList.innerHTML = mergedRoasters.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
-
     const currentFilterRoaster = DOM.filterRoaster.value;
     DOM.filterRoaster.innerHTML = `<option value="all">すべて</option>` +
-        mergedRoasters.map(name => `<option value="${escapeHtml(name)}" ${name === currentFilterRoaster ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
+        allHistoryRoasters.map(name => `<option value="${escapeHtml(name)}" ${name === currentFilterRoaster ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
 
-    const mergedBeans = [...new Set([
-        ...state.masterData.beans,
-        ...state.cloudLogs.map(l => l.beansName).filter(Boolean)
-    ])];
-    DOM.beansList.innerHTML = mergedBeans.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+    const beanOptions = getSuggestionItemsForCategory('beans').visible.map(x => x.name);
+    const beansHtml = beanOptions.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+    DOM.beansList.innerHTML = beansHtml;
+    const modalBeansDatalist = document.getElementById('modal-beans-datalist');
+    if (modalBeansDatalist) modalBeansDatalist.innerHTML = beansHtml;
 
-    const mergedBrewers = [...new Set([
-        ...state.masterData.brewers,
-        ...state.cloudLogs.map(l => l.brewerName).filter(Boolean)
-    ])];
-    DOM.brewersList.innerHTML = mergedBrewers.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+    const brewerOptions = getSuggestionItemsForCategory('brewers').visible.map(x => x.name);
+    const brewersHtml = brewerOptions.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+    DOM.brewersList.innerHTML = brewersHtml;
+    const modalBrewersDatalist = document.getElementById('modal-brewers-datalist');
+    if (modalBrewersDatalist) modalBrewersDatalist.innerHTML = brewersHtml;
 }
 
 // --- 認証・Firestore同期 ---
@@ -692,27 +900,9 @@ onAuthStateChanged(auth, (user) => {
 
         unsubscribeMasters = onSnapshot(getMastersDocRef(user.uid), (docSnap) => {
             if (docSnap.exists()) {
-                const d = docSnap.data();
-                state.masterData = {
-                    roasters: Array.isArray(d.roasters) ? d.roasters : [],
-                    beans: Array.isArray(d.beans) ? d.beans : [],
-                    grinders: (Array.isArray(d.grinders) && d.grinders.length > 0) ? d.grinders : [DEFAULT_GRINDER],
-                    brewers: Array.isArray(d.brewers) ? d.brewers : [],
-                    templates: Array.isArray(d.templates) ? d.templates : [],
-                    settings: {
-                        restoreLastInput: !!d.settings?.restoreLastInput,
-                        defaultGrinder: d.settings?.defaultGrinder || 'C3'
-                    }
-                };
+                state.masterData = normalizeMasterData(docSnap.data(), user.displayName || '');
             } else {
-                state.masterData = {
-                    roasters: [],
-                    beans: [],
-                    grinders: [DEFAULT_GRINDER],
-                    brewers: user.displayName ? [user.displayName] : [],
-                    templates: [],
-                    settings: { restoreLastInput: false, defaultGrinder: 'C3' }
-                };
+                state.masterData = normalizeMasterData({}, user.displayName || '');
             }
 
             syncRestoreSettingUI();
@@ -721,12 +911,20 @@ onAuthStateChanged(auth, (user) => {
 
             if (!initialRestoreApplied) {
                 initialRestoreApplied = true;
-                state.selectedGrinderName = state.masterData.settings.defaultGrinder || state.masterData.grinders[0].name;
+                const defG = getGrinderConfigByIdOrName(state.masterData.settings.defaultGrinderId);
+                state.selectedGrinderId = defG.id;
+                state.selectedGrinderName = defG.name;
                 updateGrinderLabelUI();
 
                 if (state.masterData.settings.restoreLastInput) {
                     const savedSnap = loadLastInputSnapshot();
-                    if (savedSnap) applyFormSnapshot(savedSnap);
+                    if (savedSnap) {
+                        applyFormSnapshot(savedSnap);
+                    } else if (state.masterData.settings.defaultBrewer) {
+                        DOM.logBrewerName.value = state.masterData.settings.defaultBrewer;
+                    }
+                } else if (state.masterData.settings.defaultBrewer) {
+                    DOM.logBrewerName.value = state.masterData.settings.defaultBrewer;
                 }
             }
         });
@@ -767,7 +965,7 @@ onAuthStateChanged(auth, (user) => {
     }
 });
 
-// --- 4:6 Recipe Calculator & 抽出スケジュール（手打ち編集・DB保存） ---
+// --- 4:6 Recipe Calculator & 抽出スケジュール ---
 function calculateRecipe(forceAuto = true) {
     if (forceAuto) isScheduleManuallyEdited = false;
 
@@ -960,8 +1158,8 @@ function updateCalcUI(activeBtn, inactiveBtn, labelText, defaultVal) {
 
 function updateFlavorUI(mode) {
     flavorMode = mode;
-    const active = "flex-1 px-4 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
-    const inactive = "flex-1 px-4 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
+    const active = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
+    const inactive = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
     DOM.btnFlavorSweet.className = (mode === 'sweet' ? active : inactive) + " rounded-l-lg";
     DOM.btnFlavorNormal.className = mode === 'normal' ? active : inactive;
     DOM.btnFlavorAcidic.className = (mode === 'acidic' ? active : inactive) + " rounded-r-lg";
@@ -1034,13 +1232,15 @@ DOM.logForm.addEventListener('submit', async (e) => {
     const logDateObj = DOM.logDatetime.value ? new Date(DOM.logDatetime.value) : new Date();
     const firestoreTimestamp = Timestamp.fromDate(logDateObj);
 
+    const gObj = getGrinderConfigByIdOrName(state.selectedGrinderId);
     const newLogData = {
         roasterName,
         beansName,
         brewerName,
         beanForm: beanFormMode,
         roastLevel,
-        grinderName: beanFormMode === 'beans' ? state.selectedGrinderName : '',
+        grinderId: beanFormMode === 'beans' ? gObj.id : '',
+        grinderName: beanFormMode === 'beans' ? gObj.name : '',
         grind: grindValue,
         temp: DOM.logTemp.value.trim() || String(DEFAULT_TEMP),
         brewTimeSec,
@@ -1056,16 +1256,21 @@ DOM.logForm.addEventListener('submit', async (e) => {
         await addDoc(getUserLogsRef(state.currentUser.uid), newLogData);
 
         let masterUpdated = false;
-        if (roasterName && !state.masterData.roasters.includes(roasterName)) {
-            state.masterData.roasters.push(roasterName);
+        if (roasterName && !state.masterData.roasters.some(r => r.name === roasterName) && !state.masterData.hiddenSuggestions.roasters.includes(roasterName)) {
+            state.masterData.roasters.push({ id: generateUniqueId('roaster'), name: roasterName });
             masterUpdated = true;
         }
-        if (beansName && !state.masterData.beans.includes(beansName)) {
-            state.masterData.beans.push(beansName);
+        if (beansName && !state.masterData.beans.some(b => b.name === beansName) && !state.masterData.hiddenSuggestions.beans.includes(beansName)) {
+            state.masterData.beans.push({
+                id: generateUniqueId('bean'),
+                name: beansName,
+                roasterName,
+                roastLevel
+            });
             masterUpdated = true;
         }
-        if (brewerName && !state.masterData.brewers.includes(brewerName)) {
-            state.masterData.brewers.push(brewerName);
+        if (brewerName && !state.masterData.brewers.some(br => br.name === brewerName) && !state.masterData.hiddenSuggestions.brewers.includes(brewerName)) {
+            state.masterData.brewers.push({ id: generateUniqueId('brewer'), name: brewerName });
             masterUpdated = true;
         }
         if (masterUpdated) {
@@ -1185,11 +1390,11 @@ function formatDateForInput(timestamp) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-function buildGrindDatalistHtml(formMode, grinderName = 'C3') {
+function buildGrindDatalistHtml(formMode, grinderIdOrName = 'C3') {
     if (formMode === 'powder') {
         return POWDER_GRIND_OPTIONS.map(opt => `<option value="${opt}"></option>`).join('');
     }
-    const cfg = getGrinderConfig(grinderName);
+    const cfg = getGrinderConfigByIdOrName(grinderIdOrName);
     const min = Number(cfg.minClick) || 1;
     const max = Number(cfg.maxClick) || 40;
     const step = Number(cfg.step) || 1;
@@ -1206,8 +1411,8 @@ window.toggleEditBeanForm = function(id, formMode) {
     const grindList = document.getElementById(`edit-grind-list-${id}`);
     const grinderSelect = document.getElementById(`edit-grinder-${id}`);
     if (!grindInput || !grindList) return;
-    const gName = grinderSelect ? grinderSelect.value : 'C3';
-    grindList.innerHTML = buildGrindDatalistHtml(formMode, gName);
+    const gIdOrName = grinderSelect ? grinderSelect.value : 'C3';
+    grindList.innerHTML = buildGrindDatalistHtml(formMode, gIdOrName);
     if (formMode === 'powder') {
         grindInput.inputMode = 'text';
         if (!POWDER_GRIND_OPTIONS.includes(grindInput.value)) grindInput.value = DEFAULT_POWDER_GRIND;
@@ -1266,7 +1471,7 @@ function renderPagination(totalItems, totalPages, startIdx, endIdx) {
 function renderEditFormHtml(log) {
     const isPowder = log.beanForm === 'powder' || POWDER_GRIND_OPTIONS.includes(String(log.grind));
     const currentForm = isPowder ? 'powder' : 'beans';
-    const currentGrinder = log.grinderName || 'C3';
+    const currentGrinderObj = getGrinderConfigByIdOrName(log.grinderId || log.grinderName || 'C3');
     const hasOverall = log.overallScore !== undefined && log.overallScore !== null && log.overallScore !== '';
     const formattedTime = formatBrewTime(log.brewTimeSec) || '';
 
@@ -1275,7 +1480,7 @@ function renderEditFormHtml(log) {
     ).join('');
 
     const grinderOpts = state.masterData.grinders.map(g =>
-        `<option value="${escapeHtml(g.name)}" ${g.name === currentGrinder ? 'selected' : ''}>${escapeHtml(g.name)}</option>`
+        `<option value="${escapeHtml(g.id)}" ${g.id === currentGrinderObj.id ? 'selected' : ''}>${escapeHtml(g.name)}</option>`
     ).join('');
 
     let tempOpts = '';
@@ -1329,7 +1534,7 @@ function renderEditFormHtml(log) {
                     <div>
                         <label class="block text-[10px] text-gray-500 mb-1">挽目</label>
                         <input type="text" id="edit-grind-${log.id}" list="edit-grind-list-${log.id}" value="${escapeHtml(log.grind)}" inputmode="${currentForm === 'powder' ? 'text' : 'decimal'}" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border">
-                        <datalist id="edit-grind-list-${log.id}">${buildGrindDatalistHtml(currentForm, currentGrinder)}</datalist>
+                        <datalist id="edit-grind-list-${log.id}">${buildGrindDatalistHtml(currentForm, currentGrinderObj.id)}</datalist>
                     </div>
                     <div>
                         <label class="block text-[10px] text-gray-500 mb-1">湯温 (℃)</label>
@@ -1571,7 +1776,8 @@ window.saveEdit = async function(id) {
     const rawOverall = document.getElementById(`edit-overall-${id}`).value.trim();
 
     const editBeanForm = document.getElementById(`edit-beanform-${id}`).value;
-    const editGrinderVal = document.getElementById(`edit-grinder-${id}`).value;
+    const editGrinderId = document.getElementById(`edit-grinder-${id}`).value;
+    const editGrinderObj = getGrinderConfigByIdOrName(editGrinderId);
     const editGrindVal = document.getElementById(`edit-grind-${id}`).value.trim() || (editBeanForm === 'powder' ? DEFAULT_POWDER_GRIND : String(DEFAULT_GRIND));
     const editRoastVal = document.getElementById(`edit-roast-${id}`).value || '';
     const brewTimeSec = parseBrewTimeToSec(document.getElementById(`edit-brewtime-${id}`).value);
@@ -1581,7 +1787,8 @@ window.saveEdit = async function(id) {
         beansName: document.getElementById(`edit-beans-${id}`).value.trim(),
         brewerName: document.getElementById(`edit-brewer-${id}`).value.trim(),
         beanForm: editBeanForm,
-        grinderName: editBeanForm === 'beans' ? editGrinderVal : '',
+        grinderId: editBeanForm === 'beans' ? editGrinderObj.id : '',
+        grinderName: editBeanForm === 'beans' ? editGrinderObj.name : '',
         roastLevel: editRoastVal,
         grind: editGrindVal,
         temp: document.getElementById(`edit-temp-${id}`).value.trim() || String(DEFAULT_TEMP),
@@ -1622,9 +1829,16 @@ DOM.statsFilterTemp.addEventListener('change', () => renderStatsDashboard(state)
 initMastersHandlers(state, {
     persistMasterData,
     updateDatalistsAndFilters,
-    onDefaultGrinderChanged: (newGrinder) => {
-        state.selectedGrinderName = newGrinder;
+    onDefaultGrinderChanged: (newGrinderId) => {
+        const gObj = getGrinderConfigByIdOrName(newGrinderId);
+        state.selectedGrinderId = gObj.id;
+        state.selectedGrinderName = gObj.name;
         updateGrinderLabelUI();
+    },
+    onDefaultBrewerChanged: (newBrewerName) => {
+        if (!DOM.logBrewerName.value.trim()) {
+            DOM.logBrewerName.value = newBrewerName || '';
+        }
     },
     applyFormSnapshot,
     switchTab: window.switchTab
