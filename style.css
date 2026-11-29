@@ -1,0 +1,46 @@
+body {
+    font-family: 'Inter', sans-serif;
+    background-color: #F3F4F6;
+}
+
+/* スクロール負荷軽減のため backdrop-filter を廃止し単色背景を使用 */
+.glass-panel {
+    background-color: #FFFFFF;
+}
+
+.toast-enter {
+    animation: fade-in-up 0.25s ease-out forwards;
+}
+
+@keyframes fade-in-up {
+    0% {
+        opacity: 0;
+        transform: translateY(16px) translateX(-50%);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) translateX(-50%);
+    }
+}
+
+.toggle-checkbox:checked {
+    right: 0;
+    border-color: #3B82F6;
+}
+
+.toggle-checkbox:checked + .toggle-label {
+    background-color: #3B82F6;
+}
+
+.tab-hidden {
+    display: none !important;
+}
+
+.pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+.log-card-item {
+    content-visibility: auto;
+    contain-intrinsic-size: 0 360px;
+}
