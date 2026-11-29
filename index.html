@@ -8,16 +8,18 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #F3F4F6; }
-        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
-        .toast-enter { animation: fade-in-up 0.3s ease-out forwards; }
+        /* スクロール負荷軽減のため backdrop-filter を廃止し軽量なカード背景に変更 */
+        .glass-panel { background-color: #FFFFFF; }
+        .toast-enter { animation: fade-in-up 0.25s ease-out forwards; }
         @keyframes fade-in-up {
-            0% { opacity: 0; transform: translateY(20px) translateX(-50%); }
+            0% { opacity: 0; transform: translateY(16px) translateX(-50%); }
             100% { opacity: 1; transform: translateY(0) translateX(-50%); }
         }
         .toggle-checkbox:checked { right: 0; border-color: #3B82F6; }
         .toggle-checkbox:checked + .toggle-label { background-color: #3B82F6; }
         .tab-hidden { display: none !important; }
         .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+        .log-card-item { content-visibility: auto; contain-intrinsic-size: 0 360px; }
     </style>
     
     <link rel="manifest" href="manifest.json">
@@ -26,24 +28,25 @@
 </head>
 <body class="text-gray-800 antialiased min-h-screen pb-20 sm:pb-6">
 
-<header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
+<header class="bg-slate-900 text-white shadow-sm sticky top-0 z-40">
     <div class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center h-14 sm:h-16">
-        <div class="flex items-center gap-8 h-full min-w-0">
+        <div class="flex items-center gap-6 lg:gap-8 h-full min-w-0">
             <h1 class="text-lg sm:text-xl font-bold flex items-center gap-2 shrink-0">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
                 BrewLog <span class="text-xs text-blue-300 font-normal mt-0.5">4:6</span>
             </h1>
             <!-- PC・タブレット幅(sm以上)のみ表示するヘッダータブ -->
-            <nav id="desktop-nav" class="hidden space-x-4 h-full" aria-label="Tabs">
+            <nav id="desktop-nav" class="hidden space-x-2 lg:space-x-4 h-full" aria-label="Tabs">
                 <button onclick="switchTab('record')" id="tab-btn-record" class="border-b-2 border-blue-400 text-blue-400 px-3 h-full flex items-center text-sm font-medium transition-colors whitespace-nowrap">記録</button>
                 <button onclick="switchTab('history')" id="tab-btn-history" class="border-b-2 border-transparent text-slate-400 hover:text-slate-300 px-3 h-full flex items-center text-sm font-medium transition-colors whitespace-nowrap">履歴・検索</button>
                 <button onclick="switchTab('stats')" id="tab-btn-stats" class="border-b-2 border-transparent text-slate-400 hover:text-slate-300 px-3 h-full flex items-center text-sm font-medium transition-colors whitespace-nowrap">統計</button>
+                <button onclick="switchTab('masters')" id="tab-btn-masters" class="border-b-2 border-transparent text-slate-400 hover:text-slate-300 px-3 h-full flex items-center text-sm font-medium transition-colors whitespace-nowrap">マスタ・設定</button>
             </nav>
         </div>
 
         <div id="header-auth-area" class="hidden items-center gap-3 shrink-0">
             <div class="text-xs text-green-400 font-semibold flex items-center gap-1.5">
-                <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+                <span class="w-2 h-2 rounded-full bg-green-400"></span>
                 <span class="hidden lg:inline">Cloud Sync</span>
             </div>
             <div class="flex items-center gap-2.5">
@@ -59,7 +62,7 @@
 
 <!-- 初期認証確認中画面 -->
 <div id="auth-loading-screen" class="max-w-md mx-auto px-4 py-24 text-center">
-    <div class="glass-panel rounded-2xl shadow-sm p-8 border border-gray-100 flex flex-col items-center gap-3">
+    <div class="glass-panel rounded-2xl shadow-sm p-8 border border-gray-200 flex flex-col items-center gap-3">
         <svg id="auth-loading-spinner" class="w-8 h-8 animate-spin text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
         <p id="auth-loading-text" class="text-sm font-medium text-gray-600">認証状態を確認中...</p>
     </div>
@@ -73,7 +76,7 @@
         </div>
         <h2 class="text-lg font-bold text-slate-900 mb-2">BrewLog 4:6</h2>
         <p class="text-xs text-gray-500 mb-6">このアプリを利用するにはGoogleアカウントでのログインが必要です。</p>
-        <button type="button" id="btn-login-gate" class="w-full inline-flex items-center justify-center gap-2.5 bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-md transition-all">
+        <button type="button" id="btn-login-gate" class="w-full inline-flex items-center justify-center gap-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold px-5 py-3 rounded-xl shadow-sm transition-colors">
             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z"/></svg>
             Googleでログイン
         </button>
@@ -83,218 +86,282 @@
 <!-- アプリ本体 -->
 <main id="app-main-container" class="hidden max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6">
     
-    <!-- ==================== タブ1：計算＆登録フォーム（PC 1画面集約・ゆったりレイアウト） ==================== -->
-    <section id="tab-content-record" class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+    <!-- ==================== タブ1：計算＆登録フォーム ==================== -->
+    <section id="tab-content-record" class="space-y-4">
         
-        <!-- 左ペイン：Recipe Calculator -->
-        <div class="lg:col-span-5 glass-panel rounded-2xl shadow-sm p-5 sm:p-6 lg:p-7 border border-gray-100 flex flex-col justify-between">
-            <div class="flex flex-col h-full">
-                <h2 class="text-base sm:text-lg font-bold mb-4 pb-2.5 border-b flex items-center gap-2 text-slate-800">
-                    <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
-                    Recipe Calculator
-                </h2>
-                <div class="space-y-4 flex-1 flex flex-col">
-                    <!-- 種類 & 計算基準 -->
-                    <div class="grid grid-cols-2 gap-3.5">
-                        <div>
-                            <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">種類</label>
-                            <div class="flex rounded-lg shadow-sm" role="group">
-                                <button type="button" id="btn-drink-black" class="flex-1 px-3 py-2.5 text-xs sm:text-sm font-medium rounded-l-lg border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors">ブラック</button>
-                                <button type="button" id="btn-drink-latte" class="flex-1 px-3 py-2.5 text-xs sm:text-sm font-medium rounded-r-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">カフェラテ</button>
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">計算基準</label>
-                            <div class="flex rounded-lg shadow-sm" role="group">
-                                <button type="button" id="btn-type-beans" class="flex-1 px-3 py-2.5 text-xs sm:text-sm font-medium rounded-l-lg border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors">豆量 (g)</button>
-                                <button type="button" id="btn-type-yield" class="flex-1 px-3 py-2.5 text-xs sm:text-sm font-medium rounded-r-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">総量 (ml)</button>
-                            </div>
-                        </div>
-                    </div>
+        <!-- クイックバー：テンプレート読込・保存 ＆ 前回入力復帰トグル -->
+        <div class="glass-panel rounded-xl shadow-sm px-4 py-2.5 border border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-slate-700 flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"></path></svg>
+                    テンプレート:
+                </span>
+                <select id="select-template-load" class="rounded-lg border-gray-300 border px-2.5 py-1 text-xs bg-white text-gray-700 font-medium min-w-[160px] max-w-[240px]">
+                    <option value="">-- テンプレートを選択 --</option>
+                </select>
+                <button type="button" id="btn-apply-template" class="text-xs px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white rounded-lg font-medium transition-colors">
+                    読込
+                </button>
+                <button type="button" id="btn-save-template" class="text-xs px-2.5 py-1 bg-white hover:bg-gray-50 text-slate-700 border border-gray-300 rounded-lg font-medium transition-colors">
+                    + 現在の設定をテンプレ保存
+                </button>
+            </div>
 
-                    <!-- 基準量 & アイス切替 -->
-                    <div class="grid grid-cols-12 gap-3.5 items-end">
-                        <div class="col-span-7">
-                            <label id="input-label" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">豆の量 (g)</label>
-                            <input type="number" id="base-amount" value="15" min="1" class="w-full rounded-lg border-gray-300 shadow-sm px-3.5 py-2.5 border focus:ring-slate-500 focus:border-slate-500 text-sm sm:text-base font-semibold">
-                        </div>
-                        <div class="col-span-5 flex items-center justify-between bg-slate-50 border border-gray-200 rounded-lg px-3.5 py-2.5 h-[44px] sm:h-[46px]">
-                            <span class="text-xs sm:text-sm font-medium text-gray-700">アイス (氷)</span>
-                            <div class="relative inline-block w-10 align-middle select-none">
-                                <input type="checkbox" id="is-ice-toggle" class="toggle-checkbox absolute block w-4 h-4 top-0.5 rounded-full bg-white border-2 border-gray-300 appearance-none cursor-pointer transition-transform duration-200 ease-in-out z-10"/>
-                                <label for="is-ice-toggle" class="toggle-label block overflow-hidden h-5 rounded-full bg-gray-300 cursor-pointer transition-colors duration-200 ease-in-out"></label>
-                            </div>
-                        </div>
-                    </div>
+            <div class="flex items-center justify-between sm:justify-end gap-3 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-gray-100">
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" id="chk-restore-last-input" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                    <span class="text-xs font-medium text-gray-700">前回入力内容で復帰</span>
+                </label>
+                <button type="button" id="btn-reset-form-defaults" class="text-[11px] text-gray-500 hover:text-gray-700 underline">
+                    初期値に戻す
+                </button>
+            </div>
+        </div>
 
-                    <!-- 味の調整 -->
-                    <div>
-                        <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">味の調整 (1, 2投目)</label>
-                        <div class="flex rounded-lg shadow-sm" role="group">
-                            <button type="button" id="btn-flavor-sweet" class="flex-1 px-4 py-2.5 text-xs sm:text-sm font-medium rounded-l-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">甘味</button>
-                            <button type="button" id="btn-flavor-normal" class="flex-1 px-4 py-2.5 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors">通常</button>
-                            <button type="button" id="btn-flavor-acidic" class="flex-1 px-4 py-2.5 text-xs sm:text-sm font-medium rounded-r-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">酸味</button>
-                        </div>
-                    </div>
-
-                    <!-- 計算結果パネル -->
-                    <div id="recipe-result" class="bg-slate-50 rounded-xl p-4 sm:p-5 border border-slate-100 flex-1 flex flex-col justify-between">
-                        <div>
-                            <div class="grid grid-cols-2 gap-3.5 mb-3.5">
-                                <div class="bg-white py-3 px-3 rounded-xl shadow-sm text-center">
-                                    <span class="block text-xs text-gray-500 mb-0.5">必要な豆</span>
-                                    <span id="res-beans" class="text-xl sm:text-2xl font-bold text-slate-800">0g</span>
-                                </div>
-                                <div class="bg-white py-3 px-3 rounded-xl shadow-sm text-center">
-                                    <span class="block text-xs text-gray-500 mb-0.5">ドリンク総量</span>
-                                    <span id="res-water" class="text-xl sm:text-2xl font-bold text-slate-800">0ml</span>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+            <!-- 左ペイン：Recipe Calculator -->
+            <div class="lg:col-span-5 glass-panel rounded-2xl shadow-sm p-5 sm:p-6 lg:p-7 border border-gray-200/80 flex flex-col justify-between">
+                <div class="flex flex-col h-full">
+                    <h2 class="text-base sm:text-lg font-bold mb-4 pb-2.5 border-b flex items-center gap-2 text-slate-800">
+                        <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                        Recipe Calculator
+                    </h2>
+                    <div class="space-y-4 flex-1 flex flex-col">
+                        <!-- 種類 & 計算基準 -->
+                        <div class="grid grid-cols-2 gap-3.5">
+                            <div>
+                                <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">種類</label>
+                                <div class="flex rounded-lg shadow-sm" role="group">
+                                    <button type="button" id="btn-drink-black" class="flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-l-lg border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors">ブラック</button>
+                                    <button type="button" id="btn-drink-latte" class="flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-r-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">カフェラテ</button>
                                 </div>
                             </div>
-                            <div id="milk-section" class="mb-3 bg-orange-50 py-2 px-3.5 rounded-lg flex items-center justify-between hidden border border-orange-100">
-                                <span class="text-xs sm:text-sm text-orange-700 font-medium">追加するミルク</span>
-                                <span id="res-milk" class="text-sm sm:text-base font-bold text-orange-800">0ml</span>
-                            </div>
-                            <div id="ice-section" class="mb-3 bg-blue-50 py-2 px-3.5 rounded-lg flex items-center justify-between hidden border border-blue-100">
-                                <span class="text-xs sm:text-sm text-blue-700 font-medium">サーバーにセットする氷</span>
-                                <span id="res-ice" class="text-sm sm:text-base font-bold text-blue-800">0g</span>
+                            <div>
+                                <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">計算基準</label>
+                                <div class="flex rounded-lg shadow-sm" role="group">
+                                    <button type="button" id="btn-type-beans" class="flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-l-lg border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors">豆量 (g)</button>
+                                    <button type="button" id="btn-type-yield" class="flex-1 px-3 py-2 text-xs sm:text-sm font-medium rounded-r-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">総量 (ml)</button>
+                                </div>
                             </div>
                         </div>
-                        <div class="mt-1">
-                            <h4 class="text-xs sm:text-sm font-bold text-gray-700 flex justify-between mb-2">
-                                <span>注湯スケジュール</span>
-                                <span id="res-hot-water" class="text-xs text-gray-500 font-normal">お湯: 0ml</span>
-                            </h4>
-                            <ul id="pour-list" class="text-xs sm:text-sm space-y-1.5"></ul>
+
+                        <!-- 基準量 & アイス切替 -->
+                        <div class="grid grid-cols-12 gap-3.5 items-end">
+                            <div class="col-span-7">
+                                <label id="input-label" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">豆の量 (g)</label>
+                                <input type="number" id="base-amount" value="15" min="1" step="0.5" class="w-full rounded-lg border-gray-300 shadow-sm px-3.5 py-2 border focus:ring-slate-500 focus:border-slate-500 text-sm sm:text-base font-semibold">
+                            </div>
+                            <div class="col-span-5 flex items-center justify-between bg-slate-50 border border-gray-200 rounded-lg px-3.5 py-2 h-[42px] sm:h-[44px]">
+                                <span class="text-xs sm:text-sm font-medium text-gray-700">アイス (氷)</span>
+                                <div class="relative inline-block w-10 align-middle select-none">
+                                    <input type="checkbox" id="is-ice-toggle" class="toggle-checkbox absolute block w-4 h-4 top-0.5 rounded-full bg-white border-2 border-gray-300 appearance-none cursor-pointer transition-transform duration-150 z-10"/>
+                                    <label for="is-ice-toggle" class="toggle-label block overflow-hidden h-5 rounded-full bg-gray-300 cursor-pointer transition-colors duration-150"></label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 味の調整 -->
+                        <div>
+                            <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">味の調整 (1, 2投目)</label>
+                            <div class="flex rounded-lg shadow-sm" role="group">
+                                <button type="button" id="btn-flavor-sweet" class="flex-1 px-4 py-2 text-xs sm:text-sm font-medium rounded-l-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">甘味</button>
+                                <button type="button" id="btn-flavor-normal" class="flex-1 px-4 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors">通常</button>
+                                <button type="button" id="btn-flavor-acidic" class="flex-1 px-4 py-2 text-xs sm:text-sm font-medium rounded-r-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">酸味</button>
+                            </div>
+                        </div>
+
+                        <!-- 計算結果パネル & 抽出スケジュール（手打ち変更可能） -->
+                        <div id="recipe-result" class="bg-slate-50 rounded-xl p-4 sm:p-5 border border-slate-200/80 flex-1 flex flex-col justify-between">
+                            <div>
+                                <div class="grid grid-cols-2 gap-3 mb-3">
+                                    <div class="bg-white py-2.5 px-3 rounded-xl shadow-sm text-center border border-gray-100">
+                                        <span class="block text-xs text-gray-500 mb-0.5">必要な豆</span>
+                                        <span id="res-beans" class="text-xl sm:text-2xl font-bold text-slate-800">0g</span>
+                                    </div>
+                                    <div class="bg-white py-2.5 px-3 rounded-xl shadow-sm text-center border border-gray-100">
+                                        <span class="block text-xs text-gray-500 mb-0.5">ドリンク総量</span>
+                                        <span id="res-water" class="text-xl sm:text-2xl font-bold text-slate-800">0ml</span>
+                                    </div>
+                                </div>
+                                <div id="milk-section" class="mb-2.5 bg-orange-50 py-1.5 px-3 rounded-lg flex items-center justify-between hidden border border-orange-100">
+                                    <span class="text-xs text-orange-700 font-medium">追加するミルク</span>
+                                    <span id="res-milk" class="text-sm font-bold text-orange-800">0ml</span>
+                                </div>
+                                <div id="ice-section" class="mb-2.5 bg-blue-50 py-1.5 px-3 rounded-lg flex items-center justify-between hidden border border-blue-100">
+                                    <span class="text-xs text-blue-700 font-medium">サーバーにセットする氷</span>
+                                    <span id="res-ice" class="text-sm font-bold text-blue-800">0g</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-1">
+                                <div class="flex flex-wrap items-center justify-between gap-1 mb-2">
+                                    <h4 class="text-xs sm:text-sm font-bold text-gray-700 flex items-center gap-1.5">
+                                        <span>抽出スケジュール</span>
+                                        <span id="schedule-edited-badge" class="hidden text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-semibold">手動編集</span>
+                                    </h4>
+                                    <div class="flex items-center gap-2">
+                                        <span id="res-hot-water" class="text-xs text-gray-600 font-semibold">お湯: 0ml</span>
+                                        <button type="button" id="btn-reset-schedule" class="text-[11px] text-blue-600 hover:text-blue-800 font-medium underline" title="4:6自動計算値に戻す">再計算</button>
+                                        <button type="button" id="btn-add-pour" class="text-[11px] bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 px-1.5 py-0.5 rounded font-medium">+投</button>
+                                    </div>
+                                </div>
+                                <div class="text-[10px] text-gray-400 grid grid-cols-12 gap-1 px-1 pb-1 border-b border-gray-200">
+                                    <span class="col-span-1">#</span>
+                                    <span class="col-span-4">工程</span>
+                                    <span class="col-span-2 text-center">時間</span>
+                                    <span class="col-span-3 text-right">注湯(ml)</span>
+                                    <span class="col-span-2 text-right">累計</span>
+                                </div>
+                                <ul id="pour-list" class="text-xs space-y-1 mt-1"></ul>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
 
-        <!-- 右ペイン：Save to Log -->
-        <div class="lg:col-span-7 glass-panel rounded-2xl shadow-sm p-5 sm:p-6 lg:p-7 border border-gray-100 flex flex-col justify-between">
-            <div class="flex flex-col h-full">
-                <h2 class="text-base sm:text-lg font-bold mb-4 pb-2.5 border-b flex items-center gap-2 text-slate-800">
-                    <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                    Save to Log
-                </h2>
-                <form id="log-form" class="space-y-4 flex-1 flex flex-col justify-between">
-                    <div class="space-y-4">
-                        <!-- 行1：豆の種類・銘柄 & 抽出日時 -->
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
-                            <div class="sm:col-span-7">
-                                <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">豆の種類・銘柄</label>
-                                <input type="text" id="log-beans-name" list="beans-list" placeholder="例: 澤井珈琲 エチオピア" required class="w-full rounded-lg border-gray-300 shadow-sm px-3.5 py-2.5 border focus:ring-slate-500 focus:border-slate-500 text-sm">
-                                <datalist id="beans-list"></datalist>
-                            </div>
-                            <div class="sm:col-span-5">
-                                <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">抽出日時 (空欄で現在時刻)</label>
-                                <input type="datetime-local" id="log-datetime" class="w-full rounded-lg border-gray-300 shadow-sm px-3 py-2.5 border focus:ring-slate-500 focus:border-slate-500 text-sm">
-                            </div>
-                        </div>
-
-                        <!-- 行2：購入時の状態（豆／粉） & 焙煎度合い -->
-                        <div class="grid grid-cols-2 gap-3.5">
-                            <div>
-                                <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">購入時の状態</label>
-                                <div class="flex rounded-lg shadow-sm" role="group">
-                                    <button type="button" id="btn-form-beans" class="flex-1 px-4 py-2.5 text-xs sm:text-sm font-medium rounded-l-lg border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors">豆</button>
-                                    <button type="button" id="btn-form-powder" class="flex-1 px-4 py-2.5 text-xs sm:text-sm font-medium rounded-r-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">粉</button>
+            <!-- 右ペイン：Save to Log -->
+            <div class="lg:col-span-7 glass-panel rounded-2xl shadow-sm p-5 sm:p-6 lg:p-7 border border-gray-200/80 flex flex-col justify-between">
+                <div class="flex flex-col h-full">
+                    <h2 class="text-base sm:text-lg font-bold mb-4 pb-2.5 border-b flex items-center gap-2 text-slate-800">
+                        <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                        Save to Log
+                    </h2>
+                    <form id="log-form" class="space-y-3.5 flex-1 flex flex-col justify-between">
+                        <div class="space-y-3.5">
+                            <!-- 行1：販売店 & 豆の名前（個別化） -->
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                                <div class="sm:col-span-5">
+                                    <label for="log-roaster-name" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1">販売店・ロースター</label>
+                                    <input type="text" id="log-roaster-name" list="roasters-list" placeholder="例: 澤井珈琲" class="w-full rounded-lg border-gray-300 shadow-sm px-3 py-2 border focus:ring-slate-500 focus:border-slate-500 text-sm">
+                                    <datalist id="roasters-list"></datalist>
+                                </div>
+                                <div class="sm:col-span-7">
+                                    <label for="log-beans-name" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1">豆の名前・銘柄</label>
+                                    <input type="text" id="log-beans-name" list="beans-list" placeholder="例: エチオピア イルガチェフェ" required class="w-full rounded-lg border-gray-300 shadow-sm px-3 py-2 border focus:ring-slate-500 focus:border-slate-500 text-sm">
+                                    <datalist id="beans-list"></datalist>
                                 </div>
                             </div>
-                            <div>
-                                <label for="log-roast" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">焙煎度合い</label>
-                                <select id="log-roast" class="w-full rounded-lg border-gray-300 shadow-sm px-3.5 py-2.5 border bg-white focus:ring-slate-500 focus:border-slate-500 text-sm text-gray-700">
-                                    <option value="">未選択</option>
-                                    <option value="極浅煎り">極浅煎り</option>
-                                    <option value="浅煎り">浅煎り</option>
-                                    <option value="中煎り">中煎り</option>
-                                    <option value="中深煎り">中深煎り</option>
-                                    <option value="深煎り">深煎り</option>
-                                    <option value="極深煎り">極深煎り</option>
-                                </select>
-                            </div>
-                        </div>
-                        
-                        <!-- 行3：挽目・湯温・抽出時間の3項目を1ブロック（横1列・各1ボックス）に集約 -->
-                        <div class="grid grid-cols-3 gap-3.5">
-                            <!-- 挽目（1ボックス：手入力＋リスト選択） -->
-                            <div class="relative combo-box-wrapper">
-                                <label id="log-grind-label" for="log-grind" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5 truncate">挽目 (C3)</label>
-                                <div class="relative">
-                                    <input type="text" id="log-grind" value="18" inputmode="decimal" autocomplete="off" required class="w-full rounded-lg border-gray-300 shadow-sm pl-3.5 pr-8 py-2.5 border focus:ring-slate-500 focus:border-slate-500 text-sm sm:text-base font-semibold">
-                                    <button type="button" tabindex="-1" data-combo-toggle="grind-dropdown" class="absolute inset-y-0 right-0 px-2.5 flex items-center text-gray-400 hover:text-gray-600" aria-label="挽目リストを開く">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                                    </button>
-                                </div>
-                                <div id="grind-dropdown" class="combo-dropdown hidden absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-xs sm:text-sm"></div>
-                            </div>
 
-                            <!-- 湯温（1ボックス：手入力＋リスト選択） -->
-                            <div class="relative combo-box-wrapper">
-                                <label for="log-temp" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5 truncate">湯温 (℃)</label>
-                                <div class="relative">
-                                    <input type="text" id="log-temp" value="83" inputmode="decimal" autocomplete="off" required class="w-full rounded-lg border-gray-300 shadow-sm pl-3.5 pr-8 py-2.5 border focus:ring-slate-500 focus:border-slate-500 text-sm sm:text-base font-semibold">
-                                    <button type="button" tabindex="-1" data-combo-toggle="temp-dropdown" class="absolute inset-y-0 right-0 px-2.5 flex items-center text-gray-400 hover:text-gray-600" aria-label="湯温リストを開く">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                                    </button>
-                                </div>
-                                <div id="temp-dropdown" class="combo-dropdown hidden absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-xs sm:text-sm"></div>
-                            </div>
-
-                            <!-- 抽出時間 mm:ss（1ボックス：手入力＋リスト選択） -->
-                            <div class="relative combo-box-wrapper">
-                                <label for="log-brew-time" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5 truncate">抽出時間 (mm:ss)</label>
-                                <div class="relative">
-                                    <input type="text" id="log-brew-time" placeholder="2:30" inputmode="numeric" autocomplete="off" class="w-full rounded-lg border-gray-300 shadow-sm pl-3.5 pr-8 py-2.5 border focus:ring-slate-500 focus:border-slate-500 text-sm sm:text-base font-semibold">
-                                    <button type="button" tabindex="-1" data-combo-toggle="time-dropdown" class="absolute inset-y-0 right-0 px-2.5 flex items-center text-gray-400 hover:text-gray-600" aria-label="抽出時間リストを開く">
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
-                                    </button>
-                                </div>
-                                <div id="time-dropdown" class="combo-dropdown hidden absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-xs sm:text-sm"></div>
-                            </div>
-                        </div>
-
-                        <!-- 行4：左に味わい評価（縦5項目）、右に総合点＋メモを2分割配置 -->
-                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-stretch">
-                            <!-- 左側：味わい評価（縦1列・5項目） -->
-                            <div class="sm:col-span-6 bg-slate-50/80 rounded-xl p-3.5 sm:p-4 border border-gray-200/80 flex flex-col justify-between">
-                                <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-gray-200/70">
-                                    <label class="block text-xs sm:text-sm font-semibold text-gray-700">味わい評価 (1-5)</label>
-                                    <div class="bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full text-xs font-bold text-amber-800">
-                                        合計: <span id="new-rating-sum" class="text-sm text-amber-900">15</span> / 25点
+                            <!-- 行2：購入時の状態（豆／粉）・焙煎度合い・抽出者・抽出日時 -->
+                            <div class="grid grid-cols-2 sm:grid-cols-12 gap-3">
+                                <div class="col-span-1 sm:col-span-3">
+                                    <label class="block text-xs sm:text-sm font-medium text-gray-600 mb-1">購入時の状態</label>
+                                    <div class="flex rounded-lg shadow-sm" role="group">
+                                        <button type="button" id="btn-form-beans" class="flex-1 px-2.5 py-2 text-xs sm:text-sm font-medium rounded-l-lg border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors">豆</button>
+                                        <button type="button" id="btn-form-powder" class="flex-1 px-2.5 py-2 text-xs sm:text-sm font-medium rounded-r-lg border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors">粉</button>
                                     </div>
                                 </div>
-                                <div class="space-y-2.5 flex-1 flex flex-col justify-center" id="rating-inputs-container"></div>
+                                <div class="col-span-1 sm:col-span-3">
+                                    <label for="log-roast" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1">焙煎度合い</label>
+                                    <select id="log-roast" class="w-full rounded-lg border-gray-300 shadow-sm px-2.5 py-2 border bg-white focus:ring-slate-500 focus:border-slate-500 text-sm text-gray-700">
+                                        <option value="">未選択</option>
+                                        <option value="極浅煎り">極浅煎り</option>
+                                        <option value="浅煎り">浅煎り</option>
+                                        <option value="中煎り">中煎り</option>
+                                        <option value="中深煎り">中深煎り</option>
+                                        <option value="深煎り">深煎り</option>
+                                        <option value="極深煎り">極深煎り</option>
+                                    </select>
+                                </div>
+                                <div class="col-span-1 sm:col-span-3">
+                                    <label for="log-brewer-name" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1">抽出者</label>
+                                    <input type="text" id="log-brewer-name" list="brewers-list" placeholder="例: 自分" class="w-full rounded-lg border-gray-300 shadow-sm px-2.5 py-2 border focus:ring-slate-500 focus:border-slate-500 text-sm">
+                                    <datalist id="brewers-list"></datalist>
+                                </div>
+                                <div class="col-span-1 sm:col-span-3">
+                                    <label for="log-datetime" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1 truncate">抽出日時 (空欄で現在)</label>
+                                    <input type="datetime-local" id="log-datetime" class="w-full rounded-lg border-gray-300 shadow-sm px-2 py-2 border focus:ring-slate-500 focus:border-slate-500 text-xs sm:text-sm">
+                                </div>
+                            </div>
+                            
+                            <!-- 行3：挽目（グラインダ切替付き）・湯温・抽出時間の3項目を1ブロックに集約 -->
+                            <div class="grid grid-cols-3 gap-3.5">
+                                <!-- 挽目（ラベルクリックでグラインダ切替＋1ボックス：手入力＋リスト選択） -->
+                                <div class="relative combo-box-wrapper">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <button type="button" id="btn-grinder-selector" class="inline-flex items-center gap-1 text-xs sm:text-sm font-medium text-gray-600 hover:text-blue-600 transition-colors text-left truncate" title="クリックしてグラインダを変更">
+                                            <span id="log-grind-label">挽目 (C3)</span>
+                                            <svg id="grinder-label-chevron" class="w-3.5 h-3.5 text-blue-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 9l4-4 4 4m0 6l-4 4-4-4"></path></svg>
+                                        </button>
+                                    </div>
+                                    <!-- グラインダ選択ドロップダウン -->
+                                    <div id="grinder-select-dropdown" class="combo-dropdown hidden absolute left-0 top-6 z-40 w-48 max-h-52 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-xs sm:text-sm"></div>
+
+                                    <div class="relative">
+                                        <input type="text" id="log-grind" value="18" inputmode="decimal" autocomplete="off" required class="w-full rounded-lg border-gray-300 shadow-sm pl-3.5 pr-8 py-2 border focus:ring-slate-500 focus:border-slate-500 text-sm sm:text-base font-semibold">
+                                        <button type="button" tabindex="-1" data-combo-toggle="grind-dropdown" class="absolute inset-y-0 right-0 px-2.5 flex items-center text-gray-400 hover:text-gray-600" aria-label="挽目リストを開く">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                        </button>
+                                    </div>
+                                    <div id="grind-dropdown" class="combo-dropdown hidden absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-xs sm:text-sm"></div>
+                                </div>
+
+                                <!-- 湯温（1ボックス：手入力＋リスト選択） -->
+                                <div class="relative combo-box-wrapper">
+                                    <label for="log-temp" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1 truncate">湯温 (℃)</label>
+                                    <div class="relative">
+                                        <input type="text" id="log-temp" value="83" inputmode="decimal" autocomplete="off" required class="w-full rounded-lg border-gray-300 shadow-sm pl-3.5 pr-8 py-2 border focus:ring-slate-500 focus:border-slate-500 text-sm sm:text-base font-semibold">
+                                        <button type="button" tabindex="-1" data-combo-toggle="temp-dropdown" class="absolute inset-y-0 right-0 px-2.5 flex items-center text-gray-400 hover:text-gray-600" aria-label="湯温リストを開く">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                        </button>
+                                    </div>
+                                    <div id="temp-dropdown" class="combo-dropdown hidden absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-xs sm:text-sm"></div>
+                                </div>
+
+                                <!-- 抽出時間 mm:ss（1ボックス：手入力＋リスト選択） -->
+                                <div class="relative combo-box-wrapper">
+                                    <label for="log-brew-time" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1 truncate">抽出時間 (mm:ss)</label>
+                                    <div class="relative">
+                                        <input type="text" id="log-brew-time" placeholder="2:30" inputmode="numeric" autocomplete="off" class="w-full rounded-lg border-gray-300 shadow-sm pl-3.5 pr-8 py-2 border focus:ring-slate-500 focus:border-slate-500 text-sm sm:text-base font-semibold">
+                                        <button type="button" tabindex="-1" data-combo-toggle="time-dropdown" class="absolute inset-y-0 right-0 px-2.5 flex items-center text-gray-400 hover:text-gray-600" aria-label="抽出時間リストを開く">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                        </button>
+                                    </div>
+                                    <div id="time-dropdown" class="combo-dropdown hidden absolute z-30 mt-1 w-full max-h-48 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg py-1 text-xs sm:text-sm"></div>
+                                </div>
                             </div>
 
-                            <!-- 右側：総合点 & メモ -->
-                            <div class="sm:col-span-6 flex flex-col gap-3.5 justify-between">
-                                <div class="bg-slate-50 px-4 py-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
-                                    <div>
-                                        <label for="log-overall-score" class="block text-xs sm:text-sm font-bold text-slate-800">総合点</label>
-                                        <span class="text-[11px] text-gray-500">100点満点</span>
+                            <!-- 行4：左に味わい評価（縦5項目）、右に総合点＋メモを2分割配置 -->
+                            <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-stretch">
+                                <!-- 左側：味わい評価（縦1列・5項目） -->
+                                <div class="sm:col-span-6 bg-slate-50 rounded-xl p-3.5 sm:p-4 border border-gray-200/80 flex flex-col justify-between">
+                                    <div class="flex items-center justify-between mb-2.5 pb-2 border-b border-gray-200/70">
+                                        <label class="block text-xs sm:text-sm font-semibold text-gray-700">味わい評価 (1-5)</label>
+                                        <div class="bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full text-xs font-bold text-amber-800">
+                                            合計: <span id="new-rating-sum" class="text-sm text-amber-900">15</span> / 25点
+                                        </div>
                                     </div>
-                                    <div class="flex items-center gap-1.5">
-                                        <input type="number" id="log-overall-score" min="0" max="100" step="1" placeholder="85" inputmode="numeric" class="w-20 text-right rounded-lg border-gray-300 shadow-sm px-2.5 py-1.5 border focus:ring-slate-500 focus:border-slate-500 text-base font-bold text-slate-900">
-                                        <span class="text-xs sm:text-sm font-medium text-gray-600">点</span>
-                                    </div>
+                                    <div class="space-y-2.5 flex-1 flex flex-col justify-center" id="rating-inputs-container"></div>
                                 </div>
-                                <div class="flex-1 flex flex-col">
-                                    <label for="log-notes" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1.5">メモ (オプション)</label>
-                                    <textarea id="log-notes" rows="3" placeholder="気づきや豆の状態、抽出の感想など" class="w-full flex-1 rounded-lg border-gray-300 shadow-sm px-3.5 py-2.5 border focus:ring-slate-500 focus:border-slate-500 text-sm resize-none"></textarea>
+
+                                <!-- 右側：総合点 & メモ -->
+                                <div class="sm:col-span-6 flex flex-col gap-3.5 justify-between">
+                                    <div class="bg-slate-50 px-4 py-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+                                        <div>
+                                            <label for="log-overall-score" class="block text-xs sm:text-sm font-bold text-slate-800">総合点</label>
+                                            <span class="text-[11px] text-gray-500">100点満点</span>
+                                        </div>
+                                        <div class="flex items-center gap-1.5">
+                                            <input type="number" id="log-overall-score" min="0" max="100" step="1" placeholder="85" inputmode="numeric" class="w-20 text-right rounded-lg border-gray-300 shadow-sm px-2.5 py-1.5 border focus:ring-slate-500 focus:border-slate-500 text-base font-bold text-slate-900">
+                                            <span class="text-xs sm:text-sm font-medium text-gray-600">点</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex-1 flex flex-col">
+                                        <label for="log-notes" class="block text-xs sm:text-sm font-medium text-gray-600 mb-1">メモ (オプション)</label>
+                                        <textarea id="log-notes" rows="3" placeholder="気づきや豆の状態、抽出の感想など" class="w-full flex-1 rounded-lg border-gray-300 shadow-sm px-3.5 py-2 border focus:ring-slate-500 focus:border-slate-500 text-sm resize-none"></textarea>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    <!-- 行5：保存ボタン -->
-                    <div class="pt-1">
-                        <button type="submit" id="btn-submit" class="w-full bg-slate-900 text-white font-semibold py-3 rounded-xl shadow-md hover:bg-slate-800 active:scale-[0.99] transition-all text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed">
-                            クラウドに記録を保存する
-                        </button>
-                    </div>
-                </form>
+                        <!-- 行5：保存ボタン -->
+                        <div class="pt-1">
+                            <button type="submit" id="btn-submit" class="w-full bg-slate-900 text-white font-semibold py-3 rounded-xl shadow-sm hover:bg-slate-800 transition-colors text-sm sm:text-base disabled:opacity-50 disabled:cursor-not-allowed">
+                                クラウドに記録を保存する
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
     </section>
@@ -302,15 +369,21 @@
     <!-- ==================== タブ2：ログ履歴・検索 ==================== -->
     <section id="tab-content-history" class="tab-hidden">
         <!-- 検索・絞り込み・ソート -->
-        <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-100 mb-3">
+        <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80 mb-3">
             <div class="flex items-center gap-2 mb-3 text-gray-600 font-semibold border-b pb-2 text-sm">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                 検索・絞り込み・並び替え
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-3">
                 <div>
-                    <label class="block text-xs font-bold text-gray-500 mb-1">豆の名前で検索</label>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">豆の名前・販売店</label>
                     <input type="text" id="search-text" placeholder="キーワード入力..." class="w-full rounded border-gray-300 shadow-sm px-3 py-1.5 border focus:ring-slate-500 focus:border-slate-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-gray-500 mb-1">販売店</label>
+                    <select id="filter-roaster" class="w-full rounded border-gray-300 shadow-sm px-3 py-1.5 border focus:ring-slate-500 focus:border-slate-500 text-sm bg-white">
+                        <option value="all">すべて</option>
+                    </select>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-500 mb-1">ドリンク種類</label>
@@ -365,7 +438,7 @@
         </div>
 
         <!-- CSVバックアップ・インポート -->
-        <div class="mb-4 bg-white/60 rounded-xl px-4 py-2 border border-gray-200/80">
+        <div class="mb-4 bg-white rounded-xl px-4 py-2 border border-gray-200/80">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 text-gray-500 font-medium text-xs">
                     <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"></path></svg>
@@ -399,7 +472,7 @@
         </div>
 
         <!-- ログ一覧 -->
-        <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-100 min-h-[400px]">
+        <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80 min-h-[400px]">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 border-b pb-3">
                 <div class="flex items-center gap-2 text-gray-600 font-semibold text-sm">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
@@ -454,7 +527,7 @@
 
     <!-- ==================== タブ3：統計ダッシュボード ==================== -->
     <section id="tab-content-stats" class="tab-hidden space-y-5">
-        <div class="glass-panel rounded-2xl shadow-sm p-4 border border-gray-100">
+        <div class="glass-panel rounded-2xl shadow-sm p-4 border border-gray-200/80">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-2 text-gray-700 font-semibold text-sm">
                     <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
@@ -485,7 +558,7 @@
         <div id="stats-kpi-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"></div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            <div class="lg:col-span-2 glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-100">
+            <div class="lg:col-span-2 glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80">
                 <div class="flex items-center justify-between mb-3 border-b pb-2">
                     <h3 class="text-sm font-bold text-gray-700">総合点の推移（直近30抽出）</h3>
                     <span class="text-[11px] text-gray-400">100点満点スコア</span>
@@ -493,7 +566,7 @@
                 <div id="stats-trend-chart" class="w-full overflow-x-auto"></div>
             </div>
 
-            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-100 flex flex-col justify-between">
+            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80 flex flex-col justify-between">
                 <div class="flex items-center justify-between mb-2 border-b pb-2">
                     <h3 class="text-sm font-bold text-gray-700">味わい平均プロファイル</h3>
                     <span class="text-[11px] text-amber-700 font-semibold" id="stats-avg-sum-label">平均 - / 25点</span>
@@ -503,51 +576,161 @@
             </div>
         </div>
 
-        <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-100">
+        <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80">
             <div class="flex items-center justify-between mb-3 border-b pb-2">
-                <h3 class="text-sm font-bold text-gray-700">豆・銘柄別パフォーマンス</h3>
+                <h3 class="text-sm font-bold text-gray-700">販売店・豆銘柄別パフォーマンス</h3>
                 <span class="text-[11px] text-gray-400">抽出回数・平均スコア・最頻レシピ</span>
             </div>
             <div id="stats-beans-table" class="overflow-x-auto"></div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-100">
+            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80">
                 <h3 class="text-sm font-bold text-gray-700 mb-3 border-b pb-2">焙煎度合い別の傾向</h3>
                 <div id="stats-roast-breakdown" class="space-y-2.5"></div>
             </div>
 
-            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-100">
+            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80">
                 <h3 class="text-sm font-bold text-gray-700 mb-3 border-b pb-2">4:6味調整（甘味・通常・酸味）別の傾向</h3>
                 <div id="stats-flavor-breakdown" class="space-y-2.5"></div>
             </div>
 
-            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-100">
+            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80">
                 <h3 class="text-sm font-bold text-gray-700 mb-3 border-b pb-2">湯温帯別のスコア傾向</h3>
                 <div id="stats-temp-breakdown" class="space-y-2.5"></div>
             </div>
 
-            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-100">
+            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80">
                 <h3 class="text-sm font-bold text-gray-700 mb-3 border-b pb-2">挽目・状態別のスコア傾向</h3>
                 <div id="stats-grind-breakdown" class="space-y-2.5"></div>
             </div>
         </div>
     </section>
+
+    <!-- ==================== タブ4：マスタ管理・アプリ設定 ==================== -->
+    <section id="tab-content-masters" class="tab-hidden space-y-5">
+        <!-- アプリ設定 -->
+        <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80">
+            <h2 class="text-base font-bold text-slate-800 mb-3 pb-2 border-b flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                入力・動作設定
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="flex items-center justify-between bg-slate-50 p-3.5 rounded-xl border border-gray-200">
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">前回入力内容で復帰</p>
+                        <p class="text-xs text-gray-500 mt-0.5">ONにするとアプリ起動時および保存後に直前の入力値（日時除く）を復元します</p>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer shrink-0 ml-3">
+                        <input type="checkbox" id="settings-restore-toggle" class="sr-only peer">
+                        <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    </label>
+                </div>
+
+                <div class="flex items-center justify-between bg-slate-50 p-3.5 rounded-xl border border-gray-200">
+                    <div>
+                        <p class="text-sm font-bold text-slate-800">標準グラインダ</p>
+                        <p class="text-xs text-gray-500 mt-0.5">初期状態で選択されるグラインダを指定します</p>
+                    </div>
+                    <select id="settings-default-grinder" class="rounded-lg border-gray-300 border px-3 py-1.5 text-sm bg-white font-medium text-slate-800 ml-3"></select>
+                </div>
+            </div>
+        </div>
+
+        <!-- グラインダマスタ管理 -->
+        <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80">
+            <h3 class="text-sm sm:text-base font-bold text-slate-800 mb-3 pb-2 border-b">グラインダマスタ（クリック数範囲設定）</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 mb-4 bg-slate-50 p-3 rounded-xl border border-gray-200">
+                <div class="sm:col-span-4">
+                    <label class="block text-[11px] font-semibold text-gray-600 mb-1">グラインダ名</label>
+                    <input type="text" id="master-grinder-name" placeholder="例: C3 / Comandante C40" class="w-full rounded-lg border-gray-300 border px-3 py-1.5 text-sm bg-white">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-semibold text-gray-600 mb-1">最小クリック</label>
+                    <input type="number" id="master-grinder-min" value="8" step="0.5" class="w-full rounded-lg border-gray-300 border px-3 py-1.5 text-sm bg-white">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-semibold text-gray-600 mb-1">最大クリック</label>
+                    <input type="number" id="master-grinder-max" value="30" step="0.5" class="w-full rounded-lg border-gray-300 border px-3 py-1.5 text-sm bg-white">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-semibold text-gray-600 mb-1">刻み幅</label>
+                    <select id="master-grinder-step" class="w-full rounded-lg border-gray-300 border px-2.5 py-1.5 text-sm bg-white">
+                        <option value="1" selected>1 刻み</option>
+                        <option value="0.5">0.5 刻み</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-2 flex items-end">
+                    <button type="button" id="btn-add-master-grinder" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold py-2 rounded-lg transition-colors">
+                        追加 / 更新
+                    </button>
+                </div>
+            </div>
+            <div id="master-grinders-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- 販売店・豆の名前・抽出者マスタ管理 -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <!-- 販売店マスタ -->
+            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80 flex flex-col">
+                <h3 class="text-sm sm:text-base font-bold text-slate-800 mb-1">販売店マスタ</h3>
+                <p class="text-[11px] text-gray-400 mb-3">記録時の未登録入力も自動追加されます</p>
+                <div class="flex gap-2 mb-3">
+                    <input type="text" id="master-roaster-input" placeholder="新しい販売店名..." class="flex-1 rounded-lg border-gray-300 border px-3 py-1.5 text-sm">
+                    <button type="button" id="btn-add-master-roaster" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg shrink-0">追加</button>
+                </div>
+                <div id="master-roasters-list" class="space-y-1.5 max-h-64 overflow-y-auto flex-1"></div>
+            </div>
+
+            <!-- 豆の名前マスタ -->
+            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80 flex flex-col">
+                <h3 class="text-sm sm:text-base font-bold text-slate-800 mb-1">豆の名前マスタ</h3>
+                <p class="text-[11px] text-gray-400 mb-3">記録時の未登録入力も自動追加されます</p>
+                <div class="flex gap-2 mb-3">
+                    <input type="text" id="master-bean-input" placeholder="新しい豆の名前..." class="flex-1 rounded-lg border-gray-300 border px-3 py-1.5 text-sm">
+                    <button type="button" id="btn-add-master-bean" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg shrink-0">追加</button>
+                </div>
+                <div id="master-beans-list" class="space-y-1.5 max-h-64 overflow-y-auto flex-1"></div>
+            </div>
+
+            <!-- 抽出者マスタ -->
+            <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80 flex flex-col">
+                <h3 class="text-sm sm:text-base font-bold text-slate-800 mb-1">抽出者マスタ</h3>
+                <p class="text-[11px] text-gray-400 mb-3">記録時の未登録入力も自動追加されます</p>
+                <div class="flex gap-2 mb-3">
+                    <input type="text" id="master-brewer-input" placeholder="新しい抽出者名..." class="flex-1 rounded-lg border-gray-300 border px-3 py-1.5 text-sm">
+                    <button type="button" id="btn-add-master-brewer" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg shrink-0">追加</button>
+                </div>
+                <div id="master-brewers-list" class="space-y-1.5 max-h-64 overflow-y-auto flex-1"></div>
+            </div>
+        </div>
+
+        <!-- 保存済みテンプレート一覧 -->
+        <div class="glass-panel rounded-2xl shadow-sm p-4 sm:p-5 border border-gray-200/80">
+            <h3 class="text-sm sm:text-base font-bold text-slate-800 mb-1">登録済みテンプレート一覧</h3>
+            <p class="text-[11px] text-gray-400 mb-3">テンプレートの新規作成は「記録」タブ上部の「現在の設定をテンプレ保存」から行えます</p>
+            <div id="master-templates-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        </div>
+    </section>
 </main>
 
-<!-- スマホ専用 ボトムナビゲーション（3タブ均等配置） -->
-<nav id="mobile-bottom-nav" class="hidden fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 justify-around items-center h-15 z-50 pb-safe shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+<!-- スマホ専用 ボトムナビゲーション（4タブ均等配置） -->
+<nav id="mobile-bottom-nav" class="hidden fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 justify-around items-center h-15 z-50 pb-safe shadow-sm">
     <button onclick="switchTab('record')" id="bottom-tab-btn-record" class="flex-1 flex flex-col items-center justify-center py-2 text-blue-600 transition-colors">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
         <span class="text-[10px] font-bold">記録</span>
     </button>
     <button onclick="switchTab('history')" id="bottom-tab-btn-history" class="flex-1 flex flex-col items-center justify-center py-2 text-gray-400 hover:text-gray-600 transition-colors">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"></path></svg>
-        <span class="text-[10px] font-bold">履歴・検索</span>
+        <span class="text-[10px] font-bold">履歴</span>
     </button>
     <button onclick="switchTab('stats')" id="bottom-tab-btn-stats" class="flex-1 flex flex-col items-center justify-center py-2 text-gray-400 hover:text-gray-600 transition-colors">
         <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
         <span class="text-[10px] font-bold">統計</span>
+    </button>
+    <button onclick="switchTab('masters')" id="bottom-tab-btn-masters" class="flex-1 flex flex-col items-center justify-center py-2 text-gray-400 hover:text-gray-600 transition-colors">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+        <span class="text-[10px] font-bold">マスタ</span>
     </button>
 </nav>
 
@@ -572,6 +755,7 @@
         query, 
         orderBy, 
         doc, 
+        setDoc,
         updateDoc, 
         deleteDoc,
         writeBatch,
@@ -596,6 +780,7 @@
 
     let currentUser = null;
     let unsubscribeLogs = null;
+    let unsubscribeMasters = null;
     let activeTab = 'record';
 
     let drinkType = 'black';
@@ -603,14 +788,32 @@
     let flavorMode = 'normal';
     let beanFormMode = 'beans'; // 'beans' | 'powder'
     let currentRecipe = null;
+    let isScheduleManuallyEdited = false;
+
     let cloudLogs = []; 
     let filteredLogs = []; 
     let sortOrder = 'desc';
 
-    let viewMode = 'grid'; // 'grid' | 'list'
-    let gridCols = 3;      // 1 ~ 5
-    let pageSize = 10;     // 10 ~ 50 (初期値10)
+    let viewMode = 'grid';
+    let gridCols = 3;
+    let pageSize = 10;
     let currentPage = 1;
+
+    // マスタ＆設定ステート
+    const DEFAULT_GRINDER = { name: 'C3', minClick: 8, maxClick: 30, step: 1 };
+    let masterData = {
+        roasters: [],
+        beans: [],
+        grinders: [DEFAULT_GRINDER],
+        brewers: [],
+        templates: [],
+        settings: {
+            restoreLastInput: false,
+            defaultGrinder: 'C3'
+        }
+    };
+    let selectedGrinderName = 'C3';
+    let initialRestoreApplied = false;
 
     const DEFAULT_GRIND = 18;
     const DEFAULT_POWDER_GRIND = '中挽き';
@@ -619,6 +822,7 @@
     const POWDER_GRIND_OPTIONS = ['粗挽き', '中粗挽き', '中挽き', '中細挽き', '細挽き', '極細挽き'];
     const ROAST_LEVEL_OPTIONS = ['極浅煎り', '浅煎り', '中煎り', '中深煎り', '深煎り', '極深煎り'];
     const BREW_TIME_PRESETS = ['1:30', '1:45', '2:00', '2:15', '2:30', '2:45', '3:00', '3:15', '3:30', '3:45', '4:00', '4:30'];
+    const DEFAULT_POUR_TIMES = ['0:00', '0:45', '1:30', '2:10', '2:45'];
 
     const RATING_KEYS = [
         { id: 'acidity', label: '酸味' },
@@ -648,6 +852,14 @@
         userAvatar: document.getElementById('user-avatar'),
         userName: document.getElementById('user-name'),
 
+        // テンプレート・復帰バー
+        selectTemplateLoad: document.getElementById('select-template-load'),
+        btnApplyTemplate: document.getElementById('btn-apply-template'),
+        btnSaveTemplate: document.getElementById('btn-save-template'),
+        chkRestoreLastInput: document.getElementById('chk-restore-last-input'),
+        btnResetFormDefaults: document.getElementById('btn-reset-form-defaults'),
+
+        // Recipe Calculator
         btnDrinkBlack: document.getElementById('btn-drink-black'),
         btnDrinkLatte: document.getElementById('btn-drink-latte'),
         btnBeans: document.getElementById('btn-type-beans'),
@@ -666,13 +878,26 @@
         iceSection: document.getElementById('ice-section'),
         milkSection: document.getElementById('milk-section'),
         pourList: document.getElementById('pour-list'),
+        scheduleEditedBadge: document.getElementById('schedule-edited-badge'),
+        btnResetSchedule: document.getElementById('btn-reset-schedule'),
+        btnAddPour: document.getElementById('btn-add-pour'),
 
+        // Save to Log
         logForm: document.getElementById('log-form'),
         btnSubmit: document.getElementById('btn-submit'),
+        logRoasterName: document.getElementById('log-roaster-name'),
+        roastersList: document.getElementById('roasters-list'),
+        logBeansName: document.getElementById('log-beans-name'),
+        beansList: document.getElementById('beans-list'),
+        logBrewerName: document.getElementById('log-brewer-name'),
+        brewersList: document.getElementById('brewers-list'),
         btnFormBeans: document.getElementById('btn-form-beans'),
         btnFormPowder: document.getElementById('btn-form-powder'),
         logRoast: document.getElementById('log-roast'),
+        btnGrinderSelector: document.getElementById('btn-grinder-selector'),
         logGrindLabel: document.getElementById('log-grind-label'),
+        grinderLabelChevron: document.getElementById('grinder-label-chevron'),
+        grinderSelectDropdown: document.getElementById('grinder-select-dropdown'),
         logGrind: document.getElementById('log-grind'),
         grindDropdown: document.getElementById('grind-dropdown'),
         logTemp: document.getElementById('log-temp'),
@@ -685,9 +910,10 @@
         ratingContainer: document.getElementById('rating-inputs-container'),
         logNotes: document.getElementById('log-notes'),
         logDatetime: document.getElementById('log-datetime'),
-        beansList: document.getElementById('beans-list'),
 
+        // History
         searchText: document.getElementById('search-text'),
+        filterRoaster: document.getElementById('filter-roaster'),
         filterDrink: document.getElementById('filter-drink'),
         filterTemp: document.getElementById('filter-temp'),
         filterRoast: document.getElementById('filter-roast'),
@@ -707,16 +933,21 @@
         btnImportCsv: document.getElementById('btn-import-csv'),
         csvFileInput: document.getElementById('csv-file-input'),
         
+        // Tabs
         tabBtnRecord: document.getElementById('tab-btn-record'),
         tabBtnHistory: document.getElementById('tab-btn-history'),
         tabBtnStats: document.getElementById('tab-btn-stats'),
+        tabBtnMasters: document.getElementById('tab-btn-masters'),
         bottomTabBtnRecord: document.getElementById('bottom-tab-btn-record'),
         bottomTabBtnHistory: document.getElementById('bottom-tab-btn-history'),
         bottomTabBtnStats: document.getElementById('bottom-tab-btn-stats'),
+        bottomTabBtnMasters: document.getElementById('bottom-tab-btn-masters'),
         contentRecord: document.getElementById('tab-content-record'),
         contentHistory: document.getElementById('tab-content-history'),
         contentStats: document.getElementById('tab-content-stats'),
+        contentMasters: document.getElementById('tab-content-masters'),
 
+        // Stats
         statsFilterPeriod: document.getElementById('stats-filter-period'),
         statsFilterDrink: document.getElementById('stats-filter-drink'),
         statsFilterTemp: document.getElementById('stats-filter-temp'),
@@ -729,7 +960,27 @@
         statsRoastBreakdown: document.getElementById('stats-roast-breakdown'),
         statsFlavorBreakdown: document.getElementById('stats-flavor-breakdown'),
         statsTempBreakdown: document.getElementById('stats-temp-breakdown'),
-        statsGrindBreakdown: document.getElementById('stats-grind-breakdown')
+        statsGrindBreakdown: document.getElementById('stats-grind-breakdown'),
+
+        // Masters & Settings
+        settingsRestoreToggle: document.getElementById('settings-restore-toggle'),
+        settingsDefaultGrinder: document.getElementById('settings-default-grinder'),
+        masterGrinderName: document.getElementById('master-grinder-name'),
+        masterGrinderMin: document.getElementById('master-grinder-min'),
+        masterGrinderMax: document.getElementById('master-grinder-max'),
+        masterGrinderStep: document.getElementById('master-grinder-step'),
+        btnAddMasterGrinder: document.getElementById('btn-add-master-grinder'),
+        masterGrindersList: document.getElementById('master-grinders-list'),
+        masterRoasterInput: document.getElementById('master-roaster-input'),
+        btnAddMasterRoaster: document.getElementById('btn-add-master-roaster'),
+        masterRoastersList: document.getElementById('master-roasters-list'),
+        masterBeanInput: document.getElementById('master-bean-input'),
+        btnAddMasterBean: document.getElementById('btn-add-master-bean'),
+        masterBeansList: document.getElementById('master-beans-list'),
+        masterBrewerInput: document.getElementById('master-brewer-input'),
+        btnAddMasterBrewer: document.getElementById('btn-add-master-brewer'),
+        masterBrewersList: document.getElementById('master-brewers-list'),
+        masterTemplatesList: document.getElementById('master-templates-list')
     };
 
     function escapeHtml(str) {
@@ -740,6 +991,14 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    }
+
+    function debounce(fn, delay = 160) {
+        let timer = null;
+        return (...args) => {
+            clearTimeout(timer);
+            timer = setTimeout(() => fn(...args), delay);
+        };
     }
 
     function formatBrewTime(sec) {
@@ -778,17 +1037,169 @@
         if (isPowder) {
             return `粉(${log.grind || '中挽き'})`;
         }
-        return `${log.grind} click`;
+        const gPrefix = log.grinderName ? `${log.grinderName} ` : '';
+        return `${gPrefix}${log.grind} click`;
     }
 
-    // --- 1ボックス・コンボボックス制御（手入力＋リスト選択の両立） ---
+    function getGrinderConfig(name) {
+        return masterData.grinders.find(g => g.name === name) || masterData.grinders[0] || DEFAULT_GRINDER;
+    }
+
+    // --- Firestore マスタ・設定ドキュメント操作 ---
+    function getMastersDocRef(uid) {
+        return doc(db, 'users', uid, 'settings', 'masters');
+    }
+
+    async function persistMasterData() {
+        if (!currentUser) return;
+        try {
+            await setDoc(getMastersDocRef(currentUser.uid), masterData, { merge: true });
+        } catch (err) {
+            console.error('Failed to save master data:', err);
+            showToast('マスタ・設定の保存に失敗しました', true);
+        }
+    }
+
+    function getLastInputStorageKey() {
+        return currentUser ? `brewlog_last_input_${currentUser.uid}` : 'brewlog_last_input_guest';
+    }
+
+    function captureCurrentFormSnapshot() {
+        const ratings = {};
+        RATING_KEYS.forEach(item => {
+            const checked = document.querySelector(`input[name="new_${item.id}"]:checked`);
+            ratings[item.id] = checked ? parseInt(checked.value, 10) : 3;
+        });
+
+        return {
+            drinkType,
+            inputMode,
+            baseAmount: parseFloat(DOM.baseAmount.value) || 15,
+            isIce: DOM.isIceToggle.checked,
+            flavorMode,
+            roasterName: DOM.logRoasterName.value.trim(),
+            beansName: DOM.logBeansName.value.trim(),
+            beanFormMode,
+            roastLevel: DOM.logRoast.value,
+            brewerName: DOM.logBrewerName.value.trim(),
+            grinderName: selectedGrinderName,
+            grind: DOM.logGrind.value.trim(),
+            temp: DOM.logTemp.value.trim(),
+            brewTime: DOM.logBrewTime.value.trim(),
+            ratings,
+            overallScore: DOM.logOverallScore.value.trim(),
+            notes: DOM.logNotes.value,
+            customPours: isScheduleManuallyEdited && currentRecipe ? currentRecipe.pours : null
+        };
+    }
+
+    function saveLastInputSnapshot(snapshot) {
+        try {
+            localStorage.setItem(getLastInputStorageKey(), JSON.stringify(snapshot));
+        } catch (e) {
+            console.warn('localStorage save failed:', e);
+        }
+    }
+
+    function loadLastInputSnapshot() {
+        try {
+            const raw = localStorage.getItem(getLastInputStorageKey());
+            if (!raw) return null;
+            return JSON.parse(raw);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function applyFormSnapshot(snap) {
+        if (!snap) return;
+        drinkType = snap.drinkType || 'black';
+        inputMode = snap.inputMode || 'beans';
+        flavorMode = snap.flavorMode || 'normal';
+
+        // UIボタン更新（計算値上書きを防ぐため個別反映）
+        const activeDrink = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
+        const inactiveDrink = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
+        DOM.btnDrinkBlack.className = (drinkType === 'black' ? activeDrink : inactiveDrink) + " rounded-l-lg";
+        DOM.btnDrinkLatte.className = (drinkType === 'latte' ? activeDrink : inactiveDrink) + " rounded-r-lg";
+
+        DOM.btnBeans.className = (inputMode === 'beans' ? activeDrink : inactiveDrink) + " rounded-l-lg";
+        DOM.btnYield.className = (inputMode === 'yield' ? activeDrink : inactiveDrink) + " rounded-r-lg";
+        DOM.inputLabel.textContent = inputMode === 'beans' ? '豆の量 (g)' : '総量 (ml)';
+
+        DOM.baseAmount.value = snap.baseAmount ?? (inputMode === 'beans' ? 15 : 225);
+        DOM.isIceToggle.checked = !!snap.isIce;
+
+        const activeFlav = "flex-1 px-4 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
+        const inactiveFlav = "flex-1 px-4 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
+        DOM.btnFlavorSweet.className = (flavorMode === 'sweet' ? activeFlav : inactiveFlav) + " rounded-l-lg";
+        DOM.btnFlavorNormal.className = (flavorMode === 'normal' ? activeFlav : inactiveFlav);
+        DOM.btnFlavorAcidic.className = (flavorMode === 'acidic' ? activeFlav : inactiveFlav) + " rounded-r-lg";
+
+        DOM.logRoasterName.value = snap.roasterName || '';
+        DOM.logBeansName.value = snap.beansName || '';
+        DOM.logRoast.value = snap.roastLevel || '';
+        DOM.logBrewerName.value = snap.brewerName || '';
+        DOM.logDatetime.value = '';
+
+        if (snap.grinderName) {
+            selectedGrinderName = snap.grinderName;
+        }
+        updateBeanFormUI(snap.beanFormMode || 'beans');
+        if (snap.grind !== undefined && snap.grind !== '') {
+            DOM.logGrind.value = snap.grind;
+        }
+        DOM.logTemp.value = snap.temp || String(DEFAULT_TEMP);
+        DOM.logBrewTime.value = snap.brewTime || '';
+        DOM.logOverallScore.value = snap.overallScore || '';
+        DOM.logNotes.value = snap.notes || '';
+
+        DOM.ratingContainer.innerHTML = generateRatingUI('new', snap.ratings || {}, false);
+        updateNewRatingSumDisplay();
+
+        calculateRecipe(true);
+        if (snap.customPours && Array.isArray(snap.customPours) && snap.customPours.length > 0) {
+            isScheduleManuallyEdited = true;
+            currentRecipe.pours = snap.customPours.map(p => ({ ...p }));
+            recalculateFromCustomPours();
+        }
+    }
+
+    function resetFormToDefaults() {
+        isScheduleManuallyEdited = false;
+        DOM.logForm.reset();
+        DOM.logRoasterName.value = '';
+        DOM.logBeansName.value = '';
+        DOM.logBrewerName.value = '';
+        DOM.logRoast.value = '';
+        DOM.logDatetime.value = '';
+        selectedGrinderName = masterData.settings.defaultGrinder || (masterData.grinders[0]?.name || 'C3');
+        updateBeanFormUI('beans');
+        DOM.logGrind.value = String(DEFAULT_GRIND);
+        DOM.logTemp.value = String(DEFAULT_TEMP);
+        DOM.logBrewTime.value = '';
+        DOM.logOverallScore.value = '';
+        DOM.logNotes.value = '';
+
+        DOM.ratingContainer.innerHTML = generateRatingUI('new', {}, false);
+        updateNewRatingSumDisplay();
+
+        inputMode = 'beans';
+        DOM.inputLabel.textContent = '豆の量 (g)';
+        DOM.baseAmount.value = 15;
+        DOM.isIceToggle.checked = false;
+        updateFlavorUI('normal');
+        updateDrinkUI('black');
+    }
+
+    // --- 1ボックス・コンボボックス ＆ グラインダ切替制御 ---
     function closeAllDropdowns() {
         document.querySelectorAll('.combo-dropdown').forEach(el => el.classList.add('hidden'));
     }
 
     function renderDropdownItems(dropdownEl, inputEl, items, onSelectCallback = null) {
         dropdownEl.innerHTML = items.map(item => `
-            <button type="button" data-val="${escapeHtml(item.value)}" class="w-full text-left px-3.5 py-2 hover:bg-slate-100 text-gray-700 font-medium flex items-center justify-between transition-colors">
+            <button type="button" data-val="${escapeHtml(item.value)}" class="w-full text-left px-3.5 py-1.5 hover:bg-slate-100 text-gray-700 font-medium flex items-center justify-between transition-colors">
                 <span>${escapeHtml(item.label)}</span>
             </button>
         `).join('');
@@ -820,6 +1231,49 @@
         }
     }
 
+    // 挽目(C3)ラベルクリックでグラインダ一覧を表示
+    DOM.btnGrinderSelector.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (beanFormMode === 'powder') return; // 粉モード時は粒度選択のためグラインダ切替不要
+        const isHidden = DOM.grinderSelectDropdown.classList.contains('hidden');
+        closeAllDropdowns();
+        if (isHidden) {
+            DOM.grinderSelectDropdown.innerHTML = masterData.grinders.map(g => {
+                const isSelected = g.name === selectedGrinderName;
+                return `
+                    <button type="button" data-grinder="${escapeHtml(g.name)}" class="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center justify-between ${isSelected ? 'bg-blue-50 text-blue-700 font-bold' : 'text-gray-700'}">
+                        <span>${escapeHtml(g.name)}</span>
+                        <span class="text-[10px] text-gray-400">${g.minClick}〜${g.maxClick}</span>
+                    </button>
+                `;
+            }).join('');
+
+            DOM.grinderSelectDropdown.querySelectorAll('button[data-grinder]').forEach(btn => {
+                btn.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    selectedGrinderName = btn.getAttribute('data-grinder');
+                    updateGrinderLabelUI();
+                    DOM.grinderSelectDropdown.classList.add('hidden');
+                    showToast(`グラインダを「${selectedGrinderName}」に切り替えました`);
+                });
+            });
+
+            DOM.grinderSelectDropdown.classList.remove('hidden');
+        }
+    });
+
+    function updateGrinderLabelUI() {
+        if (beanFormMode === 'beans') {
+            DOM.logGrindLabel.textContent = `挽目 (${selectedGrinderName})`;
+            DOM.grinderLabelChevron.classList.remove('hidden');
+            DOM.btnGrinderSelector.classList.add('cursor-pointer', 'hover:text-blue-600');
+        } else {
+            DOM.logGrindLabel.textContent = '挽目 (粒度)';
+            DOM.grinderLabelChevron.classList.add('hidden');
+            DOM.btnGrinderSelector.classList.remove('cursor-pointer', 'hover:text-blue-600');
+        }
+    }
+
     document.querySelectorAll('[data-combo-toggle]').forEach(btn => {
         btn.addEventListener('mousedown', (e) => {
             e.preventDefault();
@@ -846,9 +1300,14 @@
         if (beanFormMode === 'powder') {
             return POWDER_GRIND_OPTIONS.map(opt => ({ value: opt, label: opt }));
         }
+        const cfg = getGrinderConfig(selectedGrinderName);
+        const min = Number(cfg.minClick) || 1;
+        const max = Number(cfg.maxClick) || 40;
+        const step = Number(cfg.step) || 1;
         const list = [];
-        for (let v = 8; v <= 30; v++) {
-            list.push({ value: String(v), label: `${v} click` });
+        for (let v = min; v <= max + 0.0001; v += step) {
+            const valStr = Number.isInteger(v) ? String(v) : v.toFixed(1);
+            list.push({ value: valStr, label: `${valStr} click` });
         }
         return list;
     });
@@ -873,16 +1332,14 @@
         }
     );
 
-    // 購入状態（豆 / 粉）切り替え
     function updateBeanFormUI(mode) {
         beanFormMode = mode;
-        const active = "flex-1 px-4 py-2.5 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
-        const inactive = "flex-1 px-4 py-2.5 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
+        const active = "flex-1 px-2.5 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
+        const inactive = "flex-1 px-2.5 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
         
         if (mode === 'beans') {
             DOM.btnFormBeans.className = active + " rounded-l-lg";
             DOM.btnFormPowder.className = inactive + " rounded-r-lg";
-            DOM.logGrindLabel.textContent = '挽目 (C3)';
             DOM.logGrind.inputMode = 'decimal';
             DOM.logGrind.placeholder = '18';
             if (POWDER_GRIND_OPTIONS.includes(DOM.logGrind.value)) {
@@ -891,17 +1348,73 @@
         } else {
             DOM.btnFormBeans.className = inactive + " rounded-l-lg";
             DOM.btnFormPowder.className = active + " rounded-r-lg";
-            DOM.logGrindLabel.textContent = '挽目 (粒度)';
             DOM.logGrind.inputMode = 'text';
             DOM.logGrind.placeholder = '中挽き';
             if (!POWDER_GRIND_OPTIONS.includes(DOM.logGrind.value)) {
                 DOM.logGrind.value = DEFAULT_POWDER_GRIND;
             }
         }
+        updateGrinderLabelUI();
     }
 
     DOM.btnFormBeans.addEventListener('click', () => updateBeanFormUI('beans'));
     DOM.btnFormPowder.addEventListener('click', () => updateBeanFormUI('powder'));
+
+    // --- テンプレート & 前回復帰コントロール ---
+    function syncRestoreSettingUI() {
+        const isEnabled = !!masterData.settings.restoreLastInput;
+        DOM.chkRestoreLastInput.checked = isEnabled;
+        DOM.settingsRestoreToggle.checked = isEnabled;
+    }
+
+    async function handleToggleRestoreSetting(newVal) {
+        masterData.settings.restoreLastInput = newVal;
+        syncRestoreSettingUI();
+        if (newVal) {
+            saveLastInputSnapshot(captureCurrentFormSnapshot());
+        }
+        await persistMasterData();
+        showToast(`前回入力内容での復帰を${newVal ? 'ON' : 'OFF'}にしました`);
+    }
+
+    DOM.chkRestoreLastInput.addEventListener('change', (e) => handleToggleRestoreSetting(e.target.checked));
+    DOM.settingsRestoreToggle.addEventListener('change', (e) => handleToggleRestoreSetting(e.target.checked));
+    DOM.btnResetFormDefaults.addEventListener('click', () => {
+        resetFormToDefaults();
+        showToast('フォームを初期値に戻しました');
+    });
+
+    DOM.btnSaveTemplate.addEventListener('click', async () => {
+        if (!currentUser) return;
+        const defaultName = [DOM.logRoasterName.value.trim(), DOM.logBeansName.value.trim()].filter(Boolean).join(' ') || 'マイレシピ';
+        const tplName = prompt('テンプレート名を入力してください:', defaultName);
+        if (!tplName || !tplName.trim()) return;
+
+        const snap = captureCurrentFormSnapshot();
+        const newTpl = {
+            id: 'tpl_' + Date.now(),
+            name: tplName.trim(),
+            data: snap
+        };
+
+        masterData.templates = [...masterData.templates, newTpl];
+        renderMasterListsUI();
+        await persistMasterData();
+        DOM.selectTemplateLoad.value = newTpl.id;
+        showToast(`テンプレート「${newTpl.name}」を保存しました`);
+    });
+
+    DOM.btnApplyTemplate.addEventListener('click', () => {
+        const tplId = DOM.selectTemplateLoad.value;
+        if (!tplId) {
+            showToast('読み込むテンプレートを選択してください', true);
+            return;
+        }
+        const tpl = masterData.templates.find(t => t.id === tplId);
+        if (!tpl) return;
+        applyFormSnapshot(tpl.data);
+        showToast(`テンプレート「${tpl.name}」を読み込みました`);
+    });
 
     // --- Firebase Auth & Firestore ---
     function getUserLogsRef(uid) {
@@ -932,12 +1445,11 @@
     DOM.btnLogout.addEventListener('click', handleLogout);
 
     onAuthStateChanged(auth, (user) => {
-        if (unsubscribeLogs) {
-            unsubscribeLogs();
-            unsubscribeLogs = null;
-        }
+        if (unsubscribeLogs) { unsubscribeLogs(); unsubscribeLogs = null; }
+        if (unsubscribeMasters) { unsubscribeMasters(); unsubscribeMasters = null; }
 
         currentUser = user;
+        initialRestoreApplied = false;
         DOM.authLoadingScreen.classList.add('hidden');
 
         if (user) {
@@ -945,7 +1457,6 @@
             DOM.appMainContainer.classList.remove('hidden');
             
             DOM.desktopNav.classList.add('sm:flex');
-            
             DOM.mobileBottomNav.classList.remove('hidden');
             DOM.mobileBottomNav.classList.add('flex', 'sm:hidden');
 
@@ -960,29 +1471,72 @@
                 DOM.userAvatar.classList.add('hidden');
             }
 
-            if (window.location.hash === '#history') {
-                switchTab('history');
-            } else if (window.location.hash === '#stats') {
-                switchTab('stats');
-            } else {
-                switchTab('record');
-            }
+            // マスタ・設定の購読
+            unsubscribeMasters = onSnapshot(getMastersDocRef(user.uid), (docSnap) => {
+                if (docSnap.exists()) {
+                    const d = docSnap.data();
+                    masterData = {
+                        roasters: Array.isArray(d.roasters) ? d.roasters : [],
+                        beans: Array.isArray(d.beans) ? d.beans : [],
+                        grinders: (Array.isArray(d.grinders) && d.grinders.length > 0) ? d.grinders : [DEFAULT_GRINDER],
+                        brewers: Array.isArray(d.brewers) ? d.brewers : [],
+                        templates: Array.isArray(d.templates) ? d.templates : [],
+                        settings: {
+                            restoreLastInput: !!d.settings?.restoreLastInput,
+                            defaultGrinder: d.settings?.defaultGrinder || 'C3'
+                        }
+                    };
+                } else {
+                    masterData = {
+                        roasters: [],
+                        beans: [],
+                        grinders: [DEFAULT_GRINDER],
+                        brewers: user.displayName ? [user.displayName] : [],
+                        templates: [],
+                        settings: { restoreLastInput: false, defaultGrinder: 'C3' }
+                    };
+                }
 
+                syncRestoreSettingUI();
+                renderMasterListsUI();
+                updateDatalistsAndFilters();
+
+                if (!initialRestoreApplied) {
+                    initialRestoreApplied = true;
+                    selectedGrinderName = masterData.settings.defaultGrinder || masterData.grinders[0].name;
+                    updateGrinderLabelUI();
+
+                    if (masterData.settings.restoreLastInput) {
+                        const savedSnap = loadLastInputSnapshot();
+                        if (savedSnap) {
+                            applyFormSnapshot(savedSnap);
+                        }
+                    }
+                }
+            });
+
+            // 抽出ログの購読（アクティブタブのみ再描画して動作を軽量化）
             const q = query(getUserLogsRef(user.uid), orderBy("createdAt", "desc"));
             unsubscribeLogs = onSnapshot(q, (snapshot) => {
                 cloudLogs = [];
                 snapshot.forEach((docSnap) => {
                     cloudLogs.push({ id: docSnap.id, ...docSnap.data() });
                 });
-                updateBeansDatalist();
-                applyFiltersAndSort(false);
-                if (activeTab === 'stats') {
+                updateDatalistsAndFilters();
+                if (activeTab === 'history') {
+                    applyFiltersAndSort(false);
+                } else if (activeTab === 'stats') {
                     renderStats();
                 }
             }, (error) => {
                 console.error("Snapshot error:", error);
                 showToast('データの同期に失敗しました', true);
             });
+
+            if (window.location.hash === '#history') switchTab('history');
+            else if (window.location.hash === '#stats') switchTab('stats');
+            else if (window.location.hash === '#masters') switchTab('masters');
+            else switchTab('record');
         } else {
             cloudLogs = [];
             filteredLogs = [];
@@ -1012,25 +1566,33 @@
         DOM.tabBtnRecord.className = tabId === 'record' ? topActiveClass : topInactiveClass;
         DOM.tabBtnHistory.className = tabId === 'history' ? topActiveClass : topInactiveClass;
         DOM.tabBtnStats.className = tabId === 'stats' ? topActiveClass : topInactiveClass;
+        DOM.tabBtnMasters.className = tabId === 'masters' ? topActiveClass : topInactiveClass;
 
         DOM.bottomTabBtnRecord.className = tabId === 'record' ? bottomActiveClass : bottomInactiveClass;
         DOM.bottomTabBtnHistory.className = tabId === 'history' ? bottomActiveClass : bottomInactiveClass;
         DOM.bottomTabBtnStats.className = tabId === 'stats' ? bottomActiveClass : bottomInactiveClass;
+        DOM.bottomTabBtnMasters.className = tabId === 'masters' ? bottomActiveClass : bottomInactiveClass;
 
         DOM.contentRecord.classList.toggle('tab-hidden', tabId !== 'record');
         DOM.contentHistory.classList.toggle('tab-hidden', tabId !== 'history');
         DOM.contentStats.classList.toggle('tab-hidden', tabId !== 'stats');
+        DOM.contentMasters.classList.toggle('tab-hidden', tabId !== 'masters');
 
         if (tabId === 'history') {
             applyFiltersAndSort(false);
         } else if (tabId === 'stats') {
             renderStats();
+        } else if (tabId === 'masters') {
+            renderMasterListsUI();
         }
         window.scrollTo(0, 0);
     };
 
-    // --- 4:6 Recipe Calculator ---
-    function calculateRecipe() {
+    // --- 4:6 Recipe Calculator & 抽出スケジュール（手打ち変更対応） ---
+    function calculateRecipe(forceAuto = true) {
+        if (forceAuto) {
+            isScheduleManuallyEdited = false;
+        }
         const amount = parseFloat(DOM.baseAmount.value) || 0;
         const isIce = DOM.isIceToggle.checked;
         const beans = inputMode === 'beans' ? amount : amount / 15;
@@ -1052,24 +1614,64 @@
         else if (flavorMode === 'acidic') { p1 = phase40 * 0.6; p2 = phase40 * 0.4; } 
         else { p1 = phase40 * 0.5; p2 = phase40 * 0.5; }
 
+        const p3 = phase60 / 3;
+        const rawAmounts = [p1, p2, p3, p3, p3].map(v => Math.round(v));
+        const types = ['蒸らし', '味調整', '濃度調整', '濃度調整', '濃度調整'];
+
+        let runningAccum = 0;
+        const pours = rawAmounts.map((amt, i) => {
+            runningAccum += amt;
+            return {
+                id: i + 1,
+                type: types[i],
+                time: DEFAULT_POUR_TIMES[i] || '',
+                amount: amt,
+                accum: runningAccum
+            };
+        });
+
         currentRecipe = {
             drinkType: drinkType,
             beans: Number(beans.toFixed(1)),
             totalYield: Number((baseYield + milkAmount).toFixed(0)),
             isIce: isIce,
             iceAmount: Number(iceAmount.toFixed(0)),
-            hotWaterAmount: Number(hotWaterAmount.toFixed(0)),
+            hotWaterAmount: Number(runningAccum.toFixed(0)),
             milkAmount: Number(milkAmount.toFixed(0)),
             flavor: flavorMode,
-            pours: [
-                { id: 1, type: '蒸らし', amount: p1, accum: p1 },
-                { id: 2, type: '味調整', amount: p2, accum: p1 + p2 },
-                { id: 3, type: '濃度調整', amount: phase60 / 3, accum: phase40 + (phase60 / 3) },
-                { id: 4, type: '濃度調整', amount: phase60 / 3, accum: phase40 + (phase60 / 3) * 2 },
-                { id: 5, type: '濃度調整', amount: phase60 / 3, accum: hotWaterAmount }
-            ]
+            isCustomSchedule: false,
+            pours: pours
         };
         renderRecipeUI();
+    }
+
+    function recalculateFromCustomPours() {
+        if (!currentRecipe || !Array.isArray(currentRecipe.pours)) return;
+        let runningAccum = 0;
+        currentRecipe.pours.forEach((pour, idx) => {
+            pour.id = idx + 1;
+            const amt = Math.max(0, Number(pour.amount) || 0);
+            pour.amount = amt;
+            runningAccum += amt;
+            pour.accum = runningAccum;
+        });
+
+        currentRecipe.hotWaterAmount = runningAccum;
+        currentRecipe.isCustomSchedule = isScheduleManuallyEdited;
+        // 総量もお湯合計＋氷＋ミルクに整合させる
+        currentRecipe.totalYield = Math.round(runningAccum + (currentRecipe.iceAmount || 0) + (currentRecipe.milkAmount || 0));
+
+        DOM.resWater.textContent = `${currentRecipe.totalYield}ml`;
+        DOM.resHotWater.textContent = `お湯: ${currentRecipe.hotWaterAmount}ml`;
+        DOM.scheduleEditedBadge.classList.toggle('hidden', !isScheduleManuallyEdited);
+
+        // 各行の累計表示のみ更新（入力フォーカスを奪わないため）
+        const accumSpans = DOM.pourList.querySelectorAll('[data-pour-accum]');
+        currentRecipe.pours.forEach((pour, idx) => {
+            if (accumSpans[idx]) {
+                accumSpans[idx].textContent = `${pour.accum}ml`;
+            }
+        });
     }
 
     function renderRecipeUI() {
@@ -1077,6 +1679,7 @@
         DOM.resBeans.textContent = `${currentRecipe.beans}g`;
         DOM.resWater.textContent = `${currentRecipe.totalYield}ml`;
         DOM.resHotWater.textContent = `お湯: ${currentRecipe.hotWaterAmount}ml`;
+        DOM.scheduleEditedBadge.classList.toggle('hidden', !isScheduleManuallyEdited);
         
         if (currentRecipe.isIce) {
             DOM.iceSection.classList.remove('hidden');
@@ -1092,23 +1695,89 @@
             DOM.milkSection.classList.add('hidden');
         }
 
-        DOM.pourList.innerHTML = currentRecipe.pours.map(pour => `
-            <li class="flex justify-between items-center py-1 border-b border-gray-200/60 last:border-0">
-                <div><span class="inline-block w-5 text-gray-400 font-bold">${pour.id}</span><span class="text-gray-700">${pour.type}</span></div>
-                <div class="text-right"><span class="font-semibold text-slate-800">${pour.accum.toFixed(0)}ml</span><span class="text-xs text-gray-500 w-14 inline-block">(+${pour.amount.toFixed(0)}ml)</span></div>
+        DOM.pourList.innerHTML = currentRecipe.pours.map((pour, idx) => `
+            <li class="grid grid-cols-12 gap-1 items-center py-1 border-b border-gray-200/60 last:border-0">
+                <div class="col-span-1 flex items-center gap-0.5">
+                    <span class="text-gray-400 font-bold text-[11px]">${idx + 1}</span>
+                </div>
+                <div class="col-span-4">
+                    <input type="text" data-pour-idx="${idx}" data-pour-field="type" value="${escapeHtml(pour.type)}" class="w-full bg-white border border-gray-200 rounded px-1.5 py-0.5 text-xs text-gray-700 focus:border-blue-400 focus:outline-none">
+                </div>
+                <div class="col-span-2">
+                    <input type="text" data-pour-idx="${idx}" data-pour-field="time" value="${escapeHtml(pour.time || '')}" placeholder="0:00" class="w-full bg-white border border-gray-200 rounded px-1 py-0.5 text-[11px] text-center text-gray-600 focus:border-blue-400 focus:outline-none">
+                </div>
+                <div class="col-span-3 flex items-center justify-end gap-0.5">
+                    <input type="number" min="0" step="1" data-pour-idx="${idx}" data-pour-field="amount" value="${Math.round(pour.amount)}" class="w-14 bg-white border border-gray-200 rounded px-1.5 py-0.5 text-xs text-right font-semibold text-slate-800 focus:border-blue-400 focus:outline-none">
+                </div>
+                <div class="col-span-2 flex items-center justify-end gap-1">
+                    <span data-pour-accum="${idx}" class="font-semibold text-slate-700 text-[11px]">${Math.round(pour.accum)}ml</span>
+                    ${currentRecipe.pours.length > 1 ? `<button type="button" data-remove-pour="${idx}" class="text-gray-300 hover:text-red-500 text-xs leading-none" title="削除">×</button>` : ''}
+                </div>
             </li>
         `).join('');
     }
 
+    // 抽出スケジュールの手打ち編集イベント委譲
+    DOM.pourList.addEventListener('input', (e) => {
+        const target = e.target;
+        const idxStr = target.getAttribute('data-pour-idx');
+        const field = target.getAttribute('data-pour-field');
+        if (idxStr === null || !field || !currentRecipe) return;
+
+        const idx = parseInt(idxStr, 10);
+        if (!currentRecipe.pours[idx]) return;
+
+        isScheduleManuallyEdited = true;
+        if (field === 'amount') {
+            currentRecipe.pours[idx].amount = parseFloat(target.value) || 0;
+            recalculateFromCustomPours();
+        } else {
+            currentRecipe.pours[idx][field] = target.value;
+            currentRecipe.isCustomSchedule = true;
+            DOM.scheduleEditedBadge.classList.remove('hidden');
+        }
+    });
+
+    DOM.pourList.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-remove-pour]');
+        if (!btn || !currentRecipe || currentRecipe.pours.length <= 1) return;
+        const idx = parseInt(btn.getAttribute('data-remove-pour'), 10);
+        currentRecipe.pours.splice(idx, 1);
+        isScheduleManuallyEdited = true;
+        recalculateFromCustomPours();
+        renderRecipeUI();
+    });
+
+    DOM.btnResetSchedule.addEventListener('click', () => {
+        calculateRecipe(true);
+        showToast('抽出スケジュールを自動計算値に戻しました');
+    });
+
+    DOM.btnAddPour.addEventListener('click', () => {
+        if (!currentRecipe) return;
+        const nextNum = currentRecipe.pours.length + 1;
+        const lastAccum = currentRecipe.pours.length > 0 ? currentRecipe.pours[currentRecipe.pours.length - 1].accum : 0;
+        currentRecipe.pours.push({
+            id: nextNum,
+            type: '追加注湯',
+            time: '',
+            amount: 30,
+            accum: lastAccum + 30
+        });
+        isScheduleManuallyEdited = true;
+        recalculateFromCustomPours();
+        renderRecipeUI();
+    });
+
     function updateDrinkUI(mode) {
         drinkType = mode;
-        const active = "flex-1 px-3 py-2.5 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
-        const inactive = "flex-1 px-3 py-2.5 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
+        const active = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
+        const inactive = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
         DOM.btnDrinkBlack.className = inactive + " rounded-l-lg";
         DOM.btnDrinkLatte.className = inactive + " rounded-r-lg";
         if (mode === 'black') DOM.btnDrinkBlack.className = active + " rounded-l-lg";
         if (mode === 'latte') DOM.btnDrinkLatte.className = active + " rounded-r-lg";
-        calculateRecipe();
+        calculateRecipe(true);
     }
 
     DOM.btnDrinkBlack.addEventListener('click', () => updateDrinkUI('black'));
@@ -1117,31 +1786,31 @@
     DOM.btnYield.addEventListener('click', () => { inputMode = 'yield'; updateCalcUI(DOM.btnYield, DOM.btnBeans, '総量 (ml)', 225); });
 
     function updateCalcUI(activeBtn, inactiveBtn, labelText, defaultVal) {
-        activeBtn.className = "flex-1 px-3 py-2.5 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors " + (activeBtn === DOM.btnBeans ? "rounded-l-lg" : "rounded-r-lg");
-        inactiveBtn.className = "flex-1 px-3 py-2.5 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors " + (inactiveBtn === DOM.btnBeans ? "rounded-l-lg" : "rounded-r-lg");
+        activeBtn.className = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors " + (activeBtn === DOM.btnBeans ? "rounded-l-lg" : "rounded-r-lg");
+        inactiveBtn.className = "flex-1 px-3 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors " + (inactiveBtn === DOM.btnBeans ? "rounded-l-lg" : "rounded-r-lg");
         DOM.inputLabel.textContent = labelText;
         DOM.baseAmount.value = defaultVal;
-        calculateRecipe();
+        calculateRecipe(true);
     }
 
     function updateFlavorUI(mode) {
         flavorMode = mode;
-        const active = "flex-1 px-4 py-2.5 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
-        const inactive = "flex-1 px-4 py-2.5 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
+        const active = "flex-1 px-4 py-2 text-xs sm:text-sm font-medium border bg-slate-800 text-white border-slate-800 focus:outline-none transition-colors";
+        const inactive = "flex-1 px-4 py-2 text-xs sm:text-sm font-medium border bg-white text-gray-700 border-gray-300 hover:bg-gray-50 focus:outline-none transition-colors";
         DOM.btnFlavorSweet.className = inactive + " rounded-l-lg";
         DOM.btnFlavorNormal.className = inactive;
         DOM.btnFlavorAcidic.className = inactive + " rounded-r-lg";
         if (mode === 'sweet') DOM.btnFlavorSweet.className = active + " rounded-l-lg";
         if (mode === 'normal') DOM.btnFlavorNormal.className = active;
         if (mode === 'acidic') DOM.btnFlavorAcidic.className = active + " rounded-r-lg";
-        calculateRecipe();
+        calculateRecipe(true);
     }
     
     DOM.btnFlavorSweet.addEventListener('click', () => updateFlavorUI('sweet'));
     DOM.btnFlavorNormal.addEventListener('click', () => updateFlavorUI('normal'));
     DOM.btnFlavorAcidic.addEventListener('click', () => updateFlavorUI('acidic'));
-    DOM.baseAmount.addEventListener('input', calculateRecipe);
-    DOM.isIceToggle.addEventListener('change', calculateRecipe);
+    DOM.baseAmount.addEventListener('input', () => calculateRecipe(true));
+    DOM.isIceToggle.addEventListener('change', () => calculateRecipe(true));
 
     // --- 味わい評価UI ---
     function calcRatingSum(ratingsObj) {
@@ -1243,10 +1912,239 @@
         `;
     }
 
-    function updateBeansDatalist() {
-        const uniqueBeans = [...new Set(cloudLogs.map(log => log.beansName))];
-        DOM.beansList.innerHTML = uniqueBeans.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+    // --- Datalist & フィルタ候補の統合更新 ---
+    function updateDatalistsAndFilters() {
+        const mergedRoasters = [...new Set([
+            ...masterData.roasters,
+            ...cloudLogs.map(l => l.roasterName).filter(Boolean)
+        ])];
+        DOM.roastersList.innerHTML = mergedRoasters.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+
+        const currentFilterRoaster = DOM.filterRoaster.value;
+        DOM.filterRoaster.innerHTML = `<option value="all">すべて</option>` +
+            mergedRoasters.map(name => `<option value="${escapeHtml(name)}" ${name === currentFilterRoaster ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('');
+
+        const mergedBeans = [...new Set([
+            ...masterData.beans,
+            ...cloudLogs.map(l => l.beansName).filter(Boolean)
+        ])];
+        DOM.beansList.innerHTML = mergedBeans.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+
+        const mergedBrewers = [...new Set([
+            ...masterData.brewers,
+            ...cloudLogs.map(l => l.brewerName).filter(Boolean)
+        ])];
+        DOM.brewersList.innerHTML = mergedBrewers.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
     }
+
+    // --- マスタ管理画面 UI 描画＆CRUD ---
+    function renderMasterListsUI() {
+        // 標準グラインダ選択肢
+        const currentDef = masterData.settings.defaultGrinder || 'C3';
+        DOM.settingsDefaultGrinder.innerHTML = masterData.grinders.map(g =>
+            `<option value="${escapeHtml(g.name)}" ${g.name === currentDef ? 'selected' : ''}>${escapeHtml(g.name)} (${g.minClick}〜${g.maxClick})</option>`
+        ).join('');
+
+        // テンプレート選択肢（記録画面）
+        const prevTplVal = DOM.selectTemplateLoad.value;
+        DOM.selectTemplateLoad.innerHTML = `<option value="">-- テンプレートを選択 (${masterData.templates.length}件) --</option>` +
+            masterData.templates.map(t => `<option value="${escapeHtml(t.id)}" ${t.id === prevTplVal ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('');
+
+        // グラインダマスタ一覧
+        DOM.masterGrindersList.innerHTML = masterData.grinders.map((g, idx) => `
+            <div class="bg-slate-50 border border-gray-200 rounded-xl p-3 flex items-center justify-between gap-2">
+                <div>
+                    <p class="text-sm font-bold text-slate-800">${escapeHtml(g.name)}</p>
+                    <p class="text-xs text-gray-500">クリック範囲: ${g.minClick} 〜 ${g.maxClick}（${g.step || 1}刻み）</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="window.editMasterGrinder(${idx})" class="text-xs px-2 py-1 bg-white border border-gray-300 rounded hover:bg-gray-100 text-gray-700">編集</button>
+                    ${masterData.grinders.length > 1 ? `<button type="button" onclick="window.deleteMasterGrinder(${idx})" class="text-xs px-2 py-1 text-red-600 hover:bg-red-50 rounded">削除</button>` : ''}
+                </div>
+            </div>
+        `).join('');
+
+        // 販売店一覧
+        DOM.masterRoastersList.innerHTML = masterData.roasters.length === 0
+            ? `<p class="text-xs text-gray-400 py-4 text-center">登録された販売店はありません</p>`
+            : masterData.roasters.map((name, idx) => `
+                <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-lg border border-gray-200/80 text-xs">
+                    <span class="font-medium text-gray-800 truncate pr-2">${escapeHtml(name)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="window.renameMasterString('roasters', ${idx})" class="text-gray-500 hover:text-blue-600">編集</button>
+                        <button type="button" onclick="window.deleteMasterString('roasters', ${idx})" class="text-red-500 hover:text-red-700">削除</button>
+                    </div>
+                </div>
+            `).join('');
+
+        // 豆の名前一覧
+        DOM.masterBeansList.innerHTML = masterData.beans.length === 0
+            ? `<p class="text-xs text-gray-400 py-4 text-center">登録された豆の名前はありません</p>`
+            : masterData.beans.map((name, idx) => `
+                <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-lg border border-gray-200/80 text-xs">
+                    <span class="font-medium text-gray-800 truncate pr-2">${escapeHtml(name)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="window.renameMasterString('beans', ${idx})" class="text-gray-500 hover:text-blue-600">編集</button>
+                        <button type="button" onclick="window.deleteMasterString('beans', ${idx})" class="text-red-500 hover:text-red-700">削除</button>
+                    </div>
+                </div>
+            `).join('');
+
+        // 抽出者一覧
+        DOM.masterBrewersList.innerHTML = masterData.brewers.length === 0
+            ? `<p class="text-xs text-gray-400 py-4 text-center">登録された抽出者はいません</p>`
+            : masterData.brewers.map((name, idx) => `
+                <div class="flex items-center justify-between bg-slate-50 px-3 py-2 rounded-lg border border-gray-200/80 text-xs">
+                    <span class="font-medium text-gray-800 truncate pr-2">${escapeHtml(name)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="window.renameMasterString('brewers', ${idx})" class="text-gray-500 hover:text-blue-600">編集</button>
+                        <button type="button" onclick="window.deleteMasterString('brewers', ${idx})" class="text-red-500 hover:text-red-700">削除</button>
+                    </div>
+                </div>
+            `).join('');
+
+        // テンプレート一覧
+        DOM.masterTemplatesList.innerHTML = masterData.templates.length === 0
+            ? `<p class="col-span-full text-xs text-gray-400 py-4 text-center">保存されたテンプレートはありません</p>`
+            : masterData.templates.map((tpl, idx) => {
+                const d = tpl.data || {};
+                const info = [
+                    d.roasterName,
+                    d.beansName,
+                    d.baseAmount ? `${d.baseAmount}${d.inputMode === 'yield' ? 'ml' : 'g'}` : '',
+                    d.grinderName ? `${d.grinderName} ${d.grind}` : '',
+                    d.temp ? `${d.temp}℃` : ''
+                ].filter(Boolean).join(' / ');
+                return `
+                    <div class="bg-slate-50 border border-gray-200 rounded-xl p-3 flex flex-col justify-between gap-2">
+                        <div>
+                            <p class="text-sm font-bold text-slate-800">${escapeHtml(tpl.name)}</p>
+                            <p class="text-[11px] text-gray-500 mt-1 line-clamp-2">${escapeHtml(info || '設定データ')}</p>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-gray-200/70">
+                            <button type="button" onclick="window.loadTemplateAndJump('${escapeHtml(tpl.id)}')" class="text-xs px-2.5 py-1 bg-slate-800 text-white rounded hover:bg-slate-700">読込</button>
+                            <button type="button" onclick="window.deleteTemplate(${idx})" class="text-xs px-2 py-1 text-red-600 hover:bg-red-50 rounded">削除</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+    }
+
+    DOM.settingsDefaultGrinder.addEventListener('change', async (e) => {
+        masterData.settings.defaultGrinder = e.target.value;
+        selectedGrinderName = e.target.value;
+        updateGrinderLabelUI();
+        await persistMasterData();
+        showToast('標準グラインダを更新しました');
+    });
+
+    DOM.btnAddMasterGrinder.addEventListener('click', async () => {
+        const name = DOM.masterGrinderName.value.trim();
+        const minClick = parseFloat(DOM.masterGrinderMin.value);
+        const maxClick = parseFloat(DOM.masterGrinderMax.value);
+        const step = parseFloat(DOM.masterGrinderStep.value) || 1;
+
+        if (!name) { showToast('グラインダ名を入力してください', true); return; }
+        if (isNaN(minClick) || isNaN(maxClick) || minClick >= maxClick) {
+            showToast('最小クリック数は最大クリック数より小さく設定してください', true);
+            return;
+        }
+
+        const existingIdx = masterData.grinders.findIndex(g => g.name === name);
+        const item = { name, minClick, maxClick, step };
+        if (existingIdx >= 0) {
+            masterData.grinders[existingIdx] = item;
+        } else {
+            masterData.grinders.push(item);
+        }
+
+        DOM.masterGrinderName.value = '';
+        renderMasterListsUI();
+        await persistMasterData();
+        showToast(`グラインダ「${name}」を保存しました`);
+    });
+
+    window.editMasterGrinder = function(idx) {
+        const g = masterData.grinders[idx];
+        if (!g) return;
+        DOM.masterGrinderName.value = g.name;
+        DOM.masterGrinderMin.value = g.minClick;
+        DOM.masterGrinderMax.value = g.maxClick;
+        DOM.masterGrinderStep.value = String(g.step || 1);
+        DOM.masterGrinderName.focus();
+    };
+
+    window.deleteMasterGrinder = async function(idx) {
+        if (masterData.grinders.length <= 1) return;
+        const target = masterData.grinders[idx];
+        if (!confirm(`グラインダ「${target.name}」を削除しますか？`)) return;
+        masterData.grinders.splice(idx, 1);
+        if (selectedGrinderName === target.name) {
+            selectedGrinderName = masterData.grinders[0].name;
+            updateGrinderLabelUI();
+        }
+        renderMasterListsUI();
+        await persistMasterData();
+        showToast('グラインダを削除しました');
+    };
+
+    async function addStringMasterItem(key, inputEl, label) {
+        const val = inputEl.value.trim();
+        if (!val) return;
+        if (masterData[key].includes(val)) {
+            showToast(`「${val}」は既に登録されています`, true);
+            return;
+        }
+        masterData[key].push(val);
+        inputEl.value = '';
+        renderMasterListsUI();
+        updateDatalistsAndFilters();
+        await persistMasterData();
+        showToast(`${label}「${val}」を追加しました`);
+    }
+
+    DOM.btnAddMasterRoaster.addEventListener('click', () => addStringMasterItem('roasters', DOM.masterRoasterInput, '販売店'));
+    DOM.btnAddMasterBean.addEventListener('click', () => addStringMasterItem('beans', DOM.masterBeanInput, '豆の名前'));
+    DOM.btnAddMasterBrewer.addEventListener('click', () => addStringMasterItem('brewers', DOM.masterBrewerInput, '抽出者'));
+
+    window.renameMasterString = async function(key, idx) {
+        const oldVal = masterData[key][idx];
+        const newVal = prompt('新しい名称を入力してください:', oldVal);
+        if (!newVal || !newVal.trim() || newVal.trim() === oldVal) return;
+        masterData[key][idx] = newVal.trim();
+        renderMasterListsUI();
+        updateDatalistsAndFilters();
+        await persistMasterData();
+        showToast('名称を更新しました');
+    };
+
+    window.deleteMasterString = async function(key, idx) {
+        const target = masterData[key][idx];
+        if (!confirm(`「${target}」をマスタから削除しますか？`)) return;
+        masterData[key].splice(idx, 1);
+        renderMasterListsUI();
+        updateDatalistsAndFilters();
+        await persistMasterData();
+        showToast('マスタから削除しました');
+    };
+
+    window.loadTemplateAndJump = function(tplId) {
+        const tpl = masterData.templates.find(t => t.id === tplId);
+        if (!tpl) return;
+        applyFormSnapshot(tpl.data);
+        DOM.selectTemplateLoad.value = tpl.id;
+        switchTab('record');
+        showToast(`テンプレート「${tpl.name}」を読み込みました`);
+    };
+
+    window.deleteTemplate = async function(idx) {
+        const target = masterData.templates[idx];
+        if (!confirm(`テンプレート「${target.name}」を削除しますか？`)) return;
+        masterData.templates.splice(idx, 1);
+        renderMasterListsUI();
+        await persistMasterData();
+        showToast('テンプレートを削除しました');
+    };
 
     // --- 履歴表示切替・フィルタ・ソート ---
     function updateViewControlsUI() {
@@ -1264,28 +2162,10 @@
         }
     }
 
-    DOM.btnViewGrid.addEventListener('click', () => {
-        viewMode = 'grid';
-        updateViewControlsUI();
-        renderLogs();
-    });
-
-    DOM.btnViewList.addEventListener('click', () => {
-        viewMode = 'list';
-        updateViewControlsUI();
-        renderLogs();
-    });
-
-    DOM.selectGridCols.addEventListener('change', () => {
-        gridCols = parseInt(DOM.selectGridCols.value, 10) || 3;
-        renderLogs();
-    });
-
-    DOM.selectPageSize.addEventListener('change', () => {
-        pageSize = parseInt(DOM.selectPageSize.value, 10) || 10;
-        currentPage = 1;
-        renderLogs();
-    });
+    DOM.btnViewGrid.addEventListener('click', () => { viewMode = 'grid'; updateViewControlsUI(); renderLogs(); });
+    DOM.btnViewList.addEventListener('click', () => { viewMode = 'list'; updateViewControlsUI(); renderLogs(); });
+    DOM.selectGridCols.addEventListener('change', () => { gridCols = parseInt(DOM.selectGridCols.value, 10) || 3; renderLogs(); });
+    DOM.selectPageSize.addEventListener('change', () => { pageSize = parseInt(DOM.selectPageSize.value, 10) || 10; currentPage = 1; renderLogs(); });
 
     DOM.btnSortOrder.addEventListener('click', () => {
         sortOrder = sortOrder === 'desc' ? 'asc' : 'desc';
@@ -1300,23 +2180,22 @@
     function applyFiltersAndSort(resetPage = true) {
         if (!currentUser) return;
         const searchText = DOM.searchText.value.toLowerCase();
+        const filterRoasterVal = DOM.filterRoaster.value;
         const filterDrinkVal = DOM.filterDrink.value;
         const filterTempVal = DOM.filterTemp.value;
         const filterRoastVal = DOM.filterRoast.value;
         const sortCriteriaVal = DOM.sortCriteria.value;
 
         filteredLogs = cloudLogs.filter(log => {
-            const matchText = (log.beansName || '').toLowerCase().includes(searchText);
-            let matchDrink = true;
+            const targetSearch = `${log.roasterName || ''} ${log.beansName || ''} ${log.brewerName || ''}`.toLowerCase();
+            const matchText = targetSearch.includes(searchText);
+            const matchRoaster = filterRoasterVal === 'all' || (log.roasterName || '') === filterRoasterVal;
             const logDrink = (log.recipe && log.recipe.drinkType) ? log.recipe.drinkType : 'black';
-            if (filterDrinkVal !== 'all') matchDrink = logDrink === filterDrinkVal;
-            let matchTemp = true;
+            const matchDrink = filterDrinkVal === 'all' || logDrink === filterDrinkVal;
             const isIce = log.recipe ? !!log.recipe.isIce : false;
-            if (filterTempVal === 'hot') matchTemp = !isIce;
-            if (filterTempVal === 'ice') matchTemp = isIce;
-            let matchRoast = true;
-            if (filterRoastVal !== 'all') matchRoast = (log.roastLevel || '') === filterRoastVal;
-            return matchText && matchDrink && matchTemp && matchRoast;
+            const matchTemp = filterTempVal === 'all' || (filterTempVal === 'hot' ? !isIce : isIce);
+            const matchRoast = filterRoastVal === 'all' || (log.roastLevel || '') === filterRoastVal;
+            return matchText && matchRoaster && matchDrink && matchTemp && matchRoast;
         });
 
         filteredLogs.sort((a, b) => {
@@ -1340,20 +2219,20 @@
             return (valB - valA) * (sortOrder === 'desc' ? 1 : -1);
         });
 
-        if (resetPage) {
-            currentPage = 1;
-        }
+        if (resetPage) currentPage = 1;
         DOM.logCountBadge.textContent = `${filteredLogs.length}件`;
         renderLogs();
     }
 
-    DOM.searchText.addEventListener('input', () => applyFiltersAndSort(true));
+    const debouncedSearchFilter = debounce(() => applyFiltersAndSort(true), 160);
+    DOM.searchText.addEventListener('input', debouncedSearchFilter);
+    DOM.filterRoaster.addEventListener('change', () => applyFiltersAndSort(true));
     DOM.filterDrink.addEventListener('change', () => applyFiltersAndSort(true));
     DOM.filterTemp.addEventListener('change', () => applyFiltersAndSort(true));
     DOM.filterRoast.addEventListener('change', () => applyFiltersAndSort(true));
     DOM.sortCriteria.addEventListener('change', () => applyFiltersAndSort(true));
 
-    // --- 新規保存 ---
+    // --- 新規保存（自動マスタ登録＆前回入力保存を含む） ---
     DOM.logForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!currentUser) {
@@ -1374,6 +2253,9 @@
         const overallScore = rawOverall !== '' ? Number(rawOverall) : null;
         const brewTimeSec = parseBrewTimeToSec(DOM.logBrewTime.value);
 
+        const roasterName = DOM.logRoasterName.value.trim();
+        const beansName = DOM.logBeansName.value.trim();
+        const brewerName = DOM.logBrewerName.value.trim();
         const grindValue = DOM.logGrind.value.trim() || (beanFormMode === 'powder' ? DEFAULT_POWDER_GRIND : String(DEFAULT_GRIND));
         const roastLevel = DOM.logRoast.value || '';
 
@@ -1381,9 +2263,12 @@
         const firestoreTimestamp = Timestamp.fromDate(logDateObj);
 
         const newLogData = {
-            beansName: document.getElementById('log-beans-name').value,
+            roasterName: roasterName,
+            beansName: beansName,
+            brewerName: brewerName,
             beanForm: beanFormMode,
             roastLevel: roastLevel,
+            grinderName: beanFormMode === 'beans' ? selectedGrinderName : '',
             grind: grindValue,
             temp: DOM.logTemp.value.trim() || String(DEFAULT_TEMP),
             brewTimeSec: brewTimeSec,
@@ -1396,20 +2281,41 @@
         };
 
         try {
+            // 1. ログ保存
             await addDoc(getUserLogsRef(currentUser.uid), newLogData);
-            showToast('クラウドに記録を保存しました！');
-            DOM.logForm.reset();
-            
-            updateBeanFormUI('beans');
-            DOM.logGrind.value = String(DEFAULT_GRIND);
-            DOM.logTemp.value = String(DEFAULT_TEMP);
-            DOM.logBrewTime.value = '';
-            DOM.logRoast.value = '';
 
-            DOM.ratingContainer.innerHTML = generateRatingUI('new', {}, false);
-            updateNewRatingSumDisplay();
-            updateFlavorUI('normal');
-            updateDrinkUI('black');
+            // 2. マスタ未登録項目の自動登録
+            let masterUpdated = false;
+            if (roasterName && !masterData.roasters.includes(roasterName)) {
+                masterData.roasters.push(roasterName);
+                masterUpdated = true;
+            }
+            if (beansName && !masterData.beans.includes(beansName)) {
+                masterData.beans.push(beansName);
+                masterUpdated = true;
+            }
+            if (brewerName && !masterData.brewers.includes(brewerName)) {
+                masterData.brewers.push(brewerName);
+                masterUpdated = true;
+            }
+            if (masterUpdated) {
+                await persistMasterData();
+            }
+
+            // 3. 前回入力内容スナップショット保存
+            const snap = captureCurrentFormSnapshot();
+            saveLastInputSnapshot(snap);
+
+            showToast('クラウドに記録を保存しました！');
+
+            // 4. 復帰設定に応じてフォーム初期化 or 前回値維持
+            if (masterData.settings.restoreLastInput) {
+                DOM.logDatetime.value = '';
+                applyFormSnapshot(snap);
+            } else {
+                resetFormToDefaults();
+            }
+
             switchTab('history');
         } catch (error) {
             console.error("Error adding document: ", error);
@@ -1436,13 +2342,24 @@
         return html;
     }
 
-    function buildGrindDatalistHtml(formMode) {
+    function buildGrinderSelectOptionsHtml(currentGrinder) {
+        return masterData.grinders.map(g =>
+            `<option value="${escapeHtml(g.name)}" ${g.name === currentGrinder ? 'selected' : ''}>${escapeHtml(g.name)}</option>`
+        ).join('');
+    }
+
+    function buildGrindDatalistHtml(formMode, grinderName = 'C3') {
         if (formMode === 'powder') {
             return POWDER_GRIND_OPTIONS.map(opt => `<option value="${opt}"></option>`).join('');
         }
+        const cfg = getGrinderConfig(grinderName);
+        const min = Number(cfg.minClick) || 1;
+        const max = Number(cfg.maxClick) || 40;
+        const step = Number(cfg.step) || 1;
         let html = '';
-        for (let v = 8; v <= 30; v++) {
-            html += `<option value="${v}"></option>`;
+        for (let v = min; v <= max + 0.0001; v += step) {
+            const valStr = Number.isInteger(v) ? String(v) : v.toFixed(1);
+            html += `<option value="${valStr}"></option>`;
         }
         return html;
     }
@@ -1462,8 +2379,10 @@
     window.toggleEditBeanForm = function(id, formMode) {
         const grindInput = document.getElementById(`edit-grind-${id}`);
         const grindList = document.getElementById(`edit-grind-list-${id}`);
+        const grinderSelect = document.getElementById(`edit-grinder-${id}`);
         if (!grindInput || !grindList) return;
-        grindList.innerHTML = buildGrindDatalistHtml(formMode);
+        const gName = grinderSelect ? grinderSelect.value : 'C3';
+        grindList.innerHTML = buildGrindDatalistHtml(formMode, gName);
         if (formMode === 'powder') {
             grindInput.inputMode = 'text';
             if (!POWDER_GRIND_OPTIONS.includes(grindInput.value)) {
@@ -1547,6 +2466,7 @@
     function renderEditFormHtml(log) {
         const isPowder = log.beanForm === 'powder' || POWDER_GRIND_OPTIONS.includes(String(log.grind));
         const currentForm = isPowder ? 'powder' : 'beans';
+        const currentGrinder = log.grinderName || 'C3';
         const hasOverall = log.overallScore !== undefined && log.overallScore !== null && log.overallScore !== '';
         const formattedTime = formatBrewTime(log.brewTimeSec) || '';
 
@@ -1554,20 +2474,38 @@
             <div id="edit-mode-${log.id}" class="hidden">
                 <p class="text-sm font-bold text-gray-700 mb-3 border-b pb-2">記録を編集</p>
                 <div class="space-y-3">
-                    <div>
-                        <label class="block text-[10px] text-gray-500 mb-1">抽出日時</label>
-                        <input type="datetime-local" id="edit-datetime-${log.id}" value="${formatDateForInput(log.createdAt)}" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border">
-                    </div>
-                    <div>
-                        <label class="block text-[10px] text-gray-500 mb-1">豆の種類・銘柄</label>
-                        <input type="text" id="edit-beans-${log.id}" value="${escapeHtml(log.beansName)}" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] text-gray-500 mb-1">抽出日時</label>
+                            <input type="datetime-local" id="edit-datetime-${log.id}" value="${formatDateForInput(log.createdAt)}" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-500 mb-1">抽出者</label>
+                            <input type="text" id="edit-brewer-${log.id}" list="brewers-list" value="${escapeHtml(log.brewerName || '')}" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border">
+                        </div>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] text-gray-500 mb-1">販売店</label>
+                            <input type="text" id="edit-roaster-${log.id}" list="roasters-list" value="${escapeHtml(log.roasterName || '')}" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-500 mb-1">豆の名前</label>
+                            <input type="text" id="edit-beans-${log.id}" list="beans-list" value="${escapeHtml(log.beansName)}" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
                         <div>
                             <label class="block text-[10px] text-gray-500 mb-1">状態</label>
                             <select id="edit-beanform-${log.id}" onchange="window.toggleEditBeanForm('${log.id}', this.value)" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border bg-white">
                                 <option value="beans" ${currentForm === 'beans' ? 'selected' : ''}>豆</option>
                                 <option value="powder" ${currentForm === 'powder' ? 'selected' : ''}>粉</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-gray-500 mb-1">グラインダ</label>
+                            <select id="edit-grinder-${log.id}" onchange="window.toggleEditBeanForm('${log.id}', document.getElementById('edit-beanform-${log.id}').value)" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border bg-white">
+                                ${buildGrinderSelectOptionsHtml(currentGrinder)}
                             </select>
                         </div>
                         <div>
@@ -1581,7 +2519,7 @@
                         <div>
                             <label class="block text-[10px] text-gray-500 mb-1">挽目</label>
                             <input type="text" id="edit-grind-${log.id}" list="edit-grind-list-${log.id}" value="${escapeHtml(log.grind)}" inputmode="${currentForm === 'powder' ? 'text' : 'decimal'}" class="w-full text-xs rounded border-gray-300 px-2 py-1.5 border">
-                            <datalist id="edit-grind-list-${log.id}">${buildGrindDatalistHtml(currentForm)}</datalist>
+                            <datalist id="edit-grind-list-${log.id}">${buildGrindDatalistHtml(currentForm, currentGrinder)}</datalist>
                         </div>
                         <div>
                             <label class="block text-[10px] text-gray-500 mb-1">湯温 (℃)</label>
@@ -1620,6 +2558,19 @@
         `;
     }
 
+    function renderScheduleSummaryHtml(recipe) {
+        if (!recipe || !Array.isArray(recipe.pours) || recipe.pours.length === 0) return '';
+        const itemsHtml = recipe.pours.map(p =>
+            `<span class="inline-block bg-white border border-gray-200 rounded px-1.5 py-0.5 text-[10px] text-gray-600">${p.id}.${escapeHtml(p.type)} <strong>${Math.round(p.amount)}ml</strong>${p.time ? `(${escapeHtml(p.time)})` : ''}</span>`
+        ).join(' ');
+        return `
+            <details class="mt-2 text-[11px] text-gray-600">
+                <summary class="cursor-pointer text-gray-500 hover:text-gray-700 font-medium select-none">抽出スケジュール詳細 (${recipe.pours.length}投 / 計${recipe.hotWaterAmount || 0}ml)</summary>
+                <div class="mt-1.5 flex flex-wrap gap-1 bg-slate-50 p-2 rounded border border-gray-100">${itemsHtml}</div>
+            </details>
+        `;
+    }
+
     function renderLogs() {
         if (!currentUser) return;
         const totalItems = filteredLogs.length;
@@ -1653,6 +2604,9 @@
                 const roastBadge = log.roastLevel
                     ? `<span class="bg-amber-100/80 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-medium">${escapeHtml(log.roastLevel)}</span>`
                     : '';
+                const roasterTag = log.roasterName
+                    ? `<span class="text-xs font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">${escapeHtml(log.roasterName)}</span>`
+                    : '';
 
                 const flavorLabels = { sweet: '甘味', normal: '通常', acidic: '酸味' };
                 const flavorName = flavorLabels[recipe.flavor] || '通常';
@@ -1661,12 +2615,14 @@
                 const hasOverall = log.overallScore !== undefined && log.overallScore !== null && log.overallScore !== '';
 
                 return `
-                    <div class="bg-white border border-gray-200/80 rounded-xl p-3 sm:px-4 shadow-sm hover:shadow transition-shadow">
+                    <div class="log-card-item bg-white border border-gray-200/80 rounded-xl p-3 sm:px-4 shadow-sm">
                         <div id="display-mode-${log.id}" class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                                    ${roasterTag}
                                     <h3 class="font-bold text-gray-800 text-sm truncate max-w-full">${escapeHtml(log.beansName)}</h3>
                                     ${drinkBadge}${tempBadge}${roastBadge}
+                                    ${log.brewerName ? `<span class="text-[11px] text-gray-500">by ${escapeHtml(log.brewerName)}</span>` : ''}
                                     <span class="text-[11px] text-gray-400 ml-auto lg:ml-1">${dateStr}</span>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-600">
@@ -1724,6 +2680,10 @@
                     ? `<span class="bg-amber-100/80 text-amber-800 text-[10px] px-1.5 py-0.5 rounded font-medium">${escapeHtml(log.roastLevel)}</span>`
                     : '';
 
+                const roasterLine = log.roasterName
+                    ? `<span class="block text-[11px] font-semibold text-blue-700 truncate">${escapeHtml(log.roasterName)}</span>`
+                    : '';
+
                 const flavorLabels = { sweet: '甘味', normal: '通常', acidic: '酸味' };
                 const flavorName = recipe.flavor ? (flavorLabels[recipe.flavor] || '通常') : '通常';
                 const brewTimeStr = formatBrewTime(log.brewTimeSec);
@@ -1739,11 +2699,13 @@
                 const notesHtml = log.notes ? `<div class="mt-2 p-2 bg-yellow-50 text-gray-700 text-[11px] rounded border border-yellow-100 leading-tight"><svg class="w-3 h-3 inline-block text-yellow-500 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>${escapeHtml(log.notes).replace(/\n/g, '<br>')}</div>` : '';
                 const detailMilk = isLatte ? `<div><span class="block text-[10px] text-gray-400">ミルク</span>${recipe.milkAmount}ml</div>` : '';
                 const detailTime = brewTimeStr ? `<div><span class="block text-[10px] text-gray-400">抽出時間</span>${brewTimeStr}</div>` : '';
+                const detailBrewer = log.brewerName ? `<div><span class="block text-[10px] text-gray-400">抽出者</span>${escapeHtml(log.brewerName)}</div>` : '';
 
                 return `
-                    <div class="bg-white border border-gray-100 rounded-xl ${cardPadClass} shadow-sm hover:shadow-md transition-shadow h-fit relative">
+                    <div class="log-card-item bg-white border border-gray-200/80 rounded-xl ${cardPadClass} shadow-sm h-fit relative">
                         <div id="display-mode-${log.id}">
-                            <div class="flex flex-col gap-1 mb-2.5 pb-2 border-b border-gray-100">
+                            <div class="flex flex-col gap-0.5 mb-2.5 pb-2 border-b border-gray-100">
+                                ${roasterLine}
                                 <h3 class="font-bold text-gray-800 ${titleSizeClass} leading-tight line-clamp-2">${escapeHtml(log.beansName)}</h3>
                                 <div class="flex flex-wrap items-center justify-between gap-1 mt-1">
                                     <div class="flex flex-wrap gap-1">${drinkBadge}${tempBadge}${roastBadge}</div>
@@ -1769,12 +2731,14 @@
                                 <div><span class="block text-[9px] text-gray-400">挽目</span>${escapeHtml(formatGrindDisplay(log))}</div>
                                 ${detailMilk}
                                 ${detailTime}
+                                ${detailBrewer}
                             </div>
 
-                            <div class="bg-slate-50/70 rounded-xl py-1 px-1.5 border border-slate-100 mb-2">
+                            <div class="bg-slate-50 rounded-xl py-1 px-1.5 border border-slate-100 mb-2">
                                 ${radarSvg}
                             </div>
 
+                            ${renderScheduleSummaryHtml(recipe)}
                             ${notesHtml}
                             <div class="flex justify-end mt-2.5 border-t pt-2">
                                 <button onclick="window.toggleEditMode('${log.id}', true)" class="text-[11px] px-2.5 py-1 text-slate-600 border border-slate-300 rounded hover:bg-slate-50 transition-colors">記録を編集する</button>
@@ -1819,13 +2783,17 @@
             const rawOverall = document.getElementById(`edit-overall-${id}`).value.trim();
 
             const editBeanForm = document.getElementById(`edit-beanform-${id}`).value;
+            const editGrinderVal = document.getElementById(`edit-grinder-${id}`).value;
             const editGrindVal = document.getElementById(`edit-grind-${id}`).value.trim() || (editBeanForm === 'powder' ? DEFAULT_POWDER_GRIND : String(DEFAULT_GRIND));
             const editRoastVal = document.getElementById(`edit-roast-${id}`).value || '';
             const brewTimeSec = parseBrewTimeToSec(document.getElementById(`edit-brewtime-${id}`).value);
 
             const updatedData = {
-                beansName: document.getElementById(`edit-beans-${id}`).value,
+                roasterName: document.getElementById(`edit-roaster-${id}`).value.trim(),
+                beansName: document.getElementById(`edit-beans-${id}`).value.trim(),
+                brewerName: document.getElementById(`edit-brewer-${id}`).value.trim(),
                 beanForm: editBeanForm,
+                grinderName: editBeanForm === 'beans' ? editGrinderVal : '',
                 roastLevel: editRoastVal,
                 grind: editGrindVal,
                 temp: document.getElementById(`edit-temp-${id}`).value.trim() || String(DEFAULT_TEMP),
@@ -1933,7 +2901,7 @@
         ];
 
         DOM.statsKpiGrid.innerHTML = kpiCards.map(k => `
-            <div class="glass-panel rounded-xl p-3.5 border border-gray-100 shadow-sm">
+            <div class="glass-panel rounded-xl p-3.5 border border-gray-200/80 shadow-sm">
                 <span class="block text-[11px] text-gray-500 font-medium mb-1">${k.label}</span>
                 <span class="block text-lg font-bold text-slate-800">${k.value}</span>
                 <span class="block text-[10px] text-gray-400 mt-0.5">${k.sub}</span>
@@ -2011,9 +2979,11 @@
 
         const beanMap = new Map();
         targetLogs.forEach(l => {
-            const key = (l.beansName || '名称未設定').trim();
+            const roaster = (l.roasterName || '').trim();
+            const bean = (l.beansName || '名称未設定').trim();
+            const key = `${roaster}__${bean}`;
             if (!beanMap.has(key)) {
-                beanMap.set(key, { name: key, count: 0, overallList: [], sumList: [], temps: [], grinds: [] });
+                beanMap.set(key, { roaster, name: bean, count: 0, overallList: [], sumList: [], temps: [], grinds: [] });
             }
             const item = beanMap.get(key);
             item.count++;
@@ -2046,7 +3016,8 @@
             <table class="w-full text-left border-collapse text-xs">
                 <thead>
                     <tr class="border-b border-gray-200 text-gray-500">
-                        <th class="py-2 pr-3 font-semibold">豆・銘柄</th>
+                        <th class="py-2 pr-2 font-semibold">販売店</th>
+                        <th class="py-2 px-2 font-semibold">豆の名前</th>
                         <th class="py-2 px-2 font-semibold text-right">回数</th>
                         <th class="py-2 px-2 font-semibold text-right">平均総合点</th>
                         <th class="py-2 px-2 font-semibold text-right">5項目平均</th>
@@ -2055,8 +3026,9 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     ${beanStats.map(b => `
-                        <tr class="hover:bg-slate-50/70">
-                            <td class="py-2.5 pr-3 font-semibold text-gray-800 max-w-[200px] truncate">${escapeHtml(b.name)}</td>
+                        <tr class="hover:bg-slate-50">
+                            <td class="py-2.5 pr-2 text-blue-700 font-medium max-w-[130px] truncate">${escapeHtml(b.roaster || '-')}</td>
+                            <td class="py-2.5 px-2 font-semibold text-gray-800 max-w-[180px] truncate">${escapeHtml(b.name)}</td>
                             <td class="py-2.5 px-2 text-right text-gray-600">${b.count}回</td>
                             <td class="py-2.5 px-2 text-right font-bold text-slate-800">${b.avgOverall !== null ? `${b.avgOverall.toFixed(1)}点` : '-'}</td>
                             <td class="py-2.5 px-2 text-right text-amber-800 font-medium">${b.avgSum.toFixed(1)} / 25</td>
@@ -2181,7 +3153,8 @@
             '豆量_g', '総量_ml', 'お湯_ml', 'ミルク_ml', '氷_g',
             '挽目', '湯温', '酸味', '甘み', '苦み', 'ボディ', '後味',
             '5項目合計', '総合点_100点満点', 'メモ',
-            '状態_豆or粉', '焙煎度合い', '抽出時間_秒'
+            '状態_豆or粉', '焙煎度合い', '抽出時間_秒',
+            '販売店', 'グラインダ', '抽出者', '抽出スケジュールJSON'
         ];
 
         const rows = cloudLogs.map(log => {
@@ -2212,7 +3185,11 @@
                 log.notes || '',
                 isPowder ? 'powder' : 'beans',
                 log.roastLevel || '',
-                log.brewTimeSec ?? ''
+                log.brewTimeSec ?? '',
+                log.roasterName || '',
+                log.grinderName || '',
+                log.brewerName || '',
+                Array.isArray(r.pours) ? JSON.stringify(r.pours) : ''
             ].map(escapeCsvField).join(',');
         });
 
@@ -2330,9 +3307,21 @@
                 const rawBrewSec = (cols[idx('抽出時間_秒', 22)] ?? '').trim();
                 const brewTimeSec = rawBrewSec !== '' ? parseBrewTimeToSec(rawBrewSec) : null;
 
+                const roasterName = (cols[idx('販売店', 23)] ?? '').trim();
+                const grinderName = (cols[idx('グラインダ', 24)] ?? '').trim() || (beanForm === 'beans' ? 'C3' : '');
+                const brewerName = (cols[idx('抽出者', 25)] ?? '').trim();
+                const rawPours = (cols[idx('抽出スケジュールJSON', 26)] ?? '').trim();
+                let pours = [];
+                if (rawPours) {
+                    try { pours = JSON.parse(rawPours); } catch (_) { pours = []; }
+                }
+
                 return {
+                    roasterName: roasterName,
                     beansName: cols[idx('豆の名前', 1)] || '名称未設定',
+                    brewerName: brewerName,
                     beanForm: beanForm,
+                    grinderName: grinderName,
                     roastLevel: roastLevel,
                     grind: grindVal,
                     temp: cols[idx('湯温', 11)] || String(DEFAULT_TEMP),
@@ -2349,7 +3338,8 @@
                         totalYield: Number(cols[idx('総量_ml', 6)]) || 225,
                         hotWaterAmount: Number(cols[idx('お湯_ml', 7)]) || 225,
                         milkAmount: Number(cols[idx('ミルク_ml', 8)]) || 0,
-                        iceAmount: Number(cols[idx('氷_g', 9)]) || 0
+                        iceAmount: Number(cols[idx('氷_g', 9)]) || 0,
+                        pours: pours
                     },
                     createdAt: Timestamp.fromDate(validDate)
                 };
@@ -2392,10 +3382,10 @@
         toast.className = `toast-enter ${bgColor} text-white px-4 py-2 rounded-lg shadow-lg text-sm font-medium flex items-center gap-2`;
         toast.innerHTML = `<svg class="w-4 h-4 ${iconColor}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> ${escapeHtml(message)}`;
         document.getElementById('toast-container').appendChild(toast);
-        setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s ease'; setTimeout(() => toast.remove(), 300); }, 3000);
+        setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.25s ease'; setTimeout(() => toast.remove(), 250); }, 2800);
     }
 
-    calculateRecipe();
+    calculateRecipe(true);
 </script>
 
 <script>
