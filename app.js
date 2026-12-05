@@ -1689,8 +1689,7 @@ function renderLogs() {
                 : `<span class="text-xs font-normal text-slate-400">未入力</span>`;
 
             const radarSvg = renderPentagonRadarSVG(log.ratings, radarWidthClass);
-            const notesHtml = log.notes ? `<div class="mt-2 p-2 bg-yellow-50 text-gray-700 text-[11px] rounded border border-yellow-100 leading-tight"><svg class="w-3 h-3 inline-block text-yellow-500 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>${escapeHtml(log.notes).replace(
-/g, '<br>')}</div>` : '';
+            const notesHtml = log.notes ? `<div class="mt-2 p-2 bg-yellow-50 text-gray-700 text-[11px] rounded border border-yellow-100 leading-tight"><svg class="w-3 h-3 inline-block text-yellow-500 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>${escapeHtml(log.notes).replace(/\n/g, '<br>')}</div>` : '';
             const detailMilk = isLatte ? `<div><span class="block text-[10px] text-gray-400">ミルク</span>${recipe.milkAmount}ml</div>` : '';
             const detailTime = brewTimeStr ? `<div><span class="block text-[10px] text-gray-400">抽出時間</span>${brewTimeStr}</div>` : '';
             const detailBrewer = log.brewerName ? `<div><span class="block text-[10px] text-gray-400">抽出者</span>${escapeHtml(log.brewerName)}</div>` : '';
