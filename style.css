@@ -1,35 +1,46 @@
 body {
-  font-family: 'Inter', 'Noto Sans JP', sans-serif;
-  background-color: #F8FAFC;
-  color: #1E293B;
+    font-family: 'Inter', 'Noto Sans JP', sans-serif;
+    background-color: #F8FAFC;
+    color: #1E293B;
 }
 
 .glass-panel {
-  background: #FFFFFF;
-  border: 1px solid rgba(226, 232, 240, 0.9);
+    background: rgba(255, 255, 255, 0.95);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(226, 232, 240, 0.8);
 }
 
 @keyframes slideIn {
-  from {
-    transform: translateX(100%);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
 }
 
 .toast-enter {
-  animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .tab-hidden {
-  display: none !important;
+    display: none !important;
 }
 
 .log-card-item {
-  contain: layout style;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 260px;
+    contain: layout style;
+}
+
+.mobile-tab-btn {
+    min-height: 64px;
+    padding-top: 10px;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 12px));
+}
+
+@media (max-width: 639px) {
+    #app-main-container {
+        padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 12px));
+    }
 }
