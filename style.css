@@ -39,6 +39,105 @@ body {
     padding-bottom: calc(14px + env(safe-area-inset-bottom, 12px));
 }
 
+/* ===== 記録タブ: PC表示 (lg以上) で1画面に収め、左右カードの高さ・下端を揃える ===== */
+@media (min-width: 1024px) {
+    /* 記録タブ表示中のみメインの上下余白を詰める */
+    #app-main-container:has(> #tab-content-record:not(.tab-hidden)) {
+        padding-top: 1rem;
+        padding-bottom: 1rem;
+    }
+
+    /* タブ全体を「画面高 − ヘッダー(4rem) − 上下余白(2rem)」以上にし、カード領域を伸ばす */
+    #tab-content-record:not(.tab-hidden) {
+        display: flex;
+        flex-direction: column;
+        gap: 0.875rem;
+        min-height: calc(100dvh - 6rem);
+    }
+    #tab-content-record > :not([hidden]) ~ :not([hidden]) {
+        margin-top: 0;
+    }
+
+    /* 左右2カラム: 残りの高さをすべて使い、両カードを同じ高さに伸ばす */
+    #tab-content-record > .grid {
+        flex: 1 0 auto;
+        column-gap: 1.25rem;
+    }
+    #tab-content-record > .grid > div > .glass-panel {
+        padding: 1rem 1.25rem;
+    }
+    #tab-content-record > .grid h2 {
+        margin-bottom: 0.75rem;
+    }
+
+    /* カード内の縦間隔を詰める */
+    #tab-content-record > .grid .space-y-4 > :not([hidden]) ~ :not([hidden]),
+    #log-form > :not([hidden]) ~ :not([hidden]) {
+        margin-top: 0.75rem;
+    }
+    #tab-content-record > .grid .mt-5 {
+        margin-top: 0.875rem;
+    }
+
+    /* 氷・ミルクの表示を独立行にせず、必要な豆・総量と同じ行に並べて高さ増を防ぐ */
+    #tab-content-record > .grid .mt-5 {
+        padding: 0.75rem 0.875rem;
+    }
+    #recipe-result-summary {
+        column-gap: 0.5rem;
+        margin-bottom: 0.5rem;
+        padding-bottom: 0.5rem;
+    }
+    #recipe-result-summary:has(> #ice-section:not(.hidden)):not(:has(> #milk-section:not(.hidden))),
+    #recipe-result-summary:has(> #milk-section:not(.hidden)):not(:has(> #ice-section:not(.hidden))) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    #recipe-result-summary:has(> #ice-section:not(.hidden)):has(> #milk-section:not(.hidden)) {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    #recipe-result-summary > #ice-section,
+    #recipe-result-summary > #milk-section {
+        grid-column: span 1 / span 1;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        padding: 0.125rem 0.5rem;
+    }
+    #recipe-result-summary > #ice-section > span:first-child,
+    #recipe-result-summary > #milk-section > span:first-child {
+        font-size: 10px;
+        line-height: 1.2;
+    }
+    #res-ice,
+    #res-milk {
+        font-size: 1rem;
+        line-height: 1.4rem;
+    }
+
+    /* 幅が狭いPC (1024px前後) でボタン・見出しが折り返して高さが増えるのを防ぐ */
+    #btn-type-beans,
+    #btn-type-yield {
+        white-space: nowrap;
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+    }
+    #tab-content-record > .grid h3 {
+        letter-spacing: 0;
+        font-size: 11px;
+    }
+    #res-hot-water,
+    #btn-reset-schedule {
+        font-size: 11px;
+    }
+
+    /* 味わい評価のボタンを並列配置の幅に合わせて少し小さく */
+    #rating-inputs-container label > div {
+        width: 1.75rem;
+        height: 1.75rem;
+        font-size: 0.75rem;
+    }
+}
+
 @media (max-width: 639px) {
     #app-main-container {
         padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 12px));
