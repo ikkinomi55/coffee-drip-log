@@ -47,20 +47,18 @@ body {
         padding-bottom: 1rem;
     }
 
-    /* タブ全体を「画面高 − ヘッダー(4rem) − 上下余白(2rem)」以上にし、カード領域を伸ばす */
+    /* 操作バーとカード領域の間隔 */
     #tab-content-record:not(.tab-hidden) {
         display: flex;
         flex-direction: column;
         gap: 0.875rem;
-        min-height: calc(100dvh - 6rem);
     }
     #tab-content-record > :not([hidden]) ~ :not([hidden]) {
         margin-top: 0;
     }
 
-    /* 左右2カラム: 残りの高さをすべて使い、両カードを同じ高さに伸ばす */
+    /* 左右2カラム: 中身に合わせた高さで、両カードの高さ・下端を揃える (grid の stretch) */
     #tab-content-record > .grid {
-        flex: 1 0 auto;
         column-gap: 1.25rem;
     }
     #tab-content-record > .grid > div > .glass-panel {
@@ -76,7 +74,28 @@ body {
         margin-top: 0.75rem;
     }
     #tab-content-record > .grid .mt-5 {
-        margin-top: 0.875rem;
+        margin-top: 0.75rem;
+    }
+
+    /* STEP1: 右カード(STEP2)の高さに合わせて縦方向を詰める */
+    #tab-content-record > .grid > div:first-child .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+        margin-top: 0.625rem;
+    }
+    /* アイストグル行の上余白 (pt-2) と、スケジュール見出しの下余白を詰める */
+    #tab-content-record > .grid > div:first-child .pt-2.border-t {
+        padding-top: 0.375rem;
+    }
+    #recipe-result-summary + div {
+        margin-bottom: 0.25rem;
+    }
+    #pour-list > li {
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+    }
+    #btn-add-pour {
+        margin-top: 0.375rem;
+        padding-top: 0.25rem;
+        padding-bottom: 0.25rem;
     }
 
     /* 氷・ミルクの表示を独立行にせず、必要な豆・総量と同じ行に並べて高さ増を防ぐ */
